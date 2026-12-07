@@ -67,6 +67,10 @@ services:
         JOBE_BASE: ${JOBE_BASE:-trampgeek/jobeinabox:latest}
     container_name: cra-jobe
     restart: unless-stopped
+    # Run apache2 as PID 1 so docker stop reaches it; apache2ctl does not exec.
+    stop_signal: SIGWINCH
+    stop_grace_period: 60s
+    command: ["/bin/bash", "-c", ". /etc/apache2/envvars && rm -f \"$$APACHE_PID_FILE\" && exec /usr/sbin/apache2 -D FOREGROUND"]
 
   # ── LLM Agent Backend ─────────────────────────────────────────────────────
   agent:
