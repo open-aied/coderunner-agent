@@ -1,6 +1,7 @@
 # LTI 1.3 本地联调环境
 
 > 仅用于开发。设计依据见 [docs/lti-1.3-integration.md](../docs/lti-1.3-integration.md) §6.5。
+> 通信架构图见 [docs/lti-architecture.md](../docs/lti-architecture.md)；演示流程见 [docs/lti-demo-script.md](../docs/lti-demo-script.md)（配套 `scripts/lti-demo.sh`）。
 
 在本机再起一个 Moodle，模拟学校的官方 Moodle（LTI Platform），用它通过 LTI 1.3 启动本项目的自建 Moodle（LTI Tool）。
 

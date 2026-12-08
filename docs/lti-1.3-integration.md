@@ -129,7 +129,7 @@ sequenceDiagram
     S->>P: 点击课程中的“外部工具”活动
     P-->>S: 自动提交表单，目标为 Tool 登录发起地址<br/>iss, login_hint, target_link_uri, lti_message_hint, client_id
     S->>T: /enrol/lti/login.php
-    T-->>S: 302 到 Platform 授权端点（state, nonce）<br/>设置 state Cookie（SameSite=None; Secure）
+    T-->>S: 302 到 Platform 授权端点（state, nonce）<br/>设置 state Cookie（SameSite=None，Secure）
     S->>P: /mod/lti/auth.php（使用官方 Moodle 的登录状态）
     P-->>S: 自动 POST id_token（RS256 签名的 JWT）
     S->>T: POST /enrol/lti/launch.php（id_token, state）
@@ -498,5 +498,5 @@ Moodle 默认禁止 curl 访问 `10.0.0.0/8`、`172.16.0.0/12`、`192.168.0.0/16
 
 ### 14.2 待后续验证
 
-- Deep Linking 页面中“Add to gradebook”勾选后，Platform 活动的 `grade` 仍为 0，Tool 端 resource link 的 `lineitemservice` 为空，导致这个链接无法回传成绩。还无法确定是勾选操作没有生效，还是流程本身的问题。在 E8 中重新验证。
+- E8 成绩回传：Deep Linking 时勾选“Add to gradebook”（会同时勾选“Add to course”）后，Platform 活动 `grade=10`，Tool 端 resource link 收到 AGS lineitem（演示彩排时确认，见 [lti-demo-script.md](lti-demo-script.md)）。第一次联调时出现 `grade=0`、lineitem 为空，原因是操作顺序，而不是流程问题。实际的成绩回传（`sync_grades` 任务把分数写回 Platform 成绩簿）尚未验证。
 - E3–E5、E7、E8、E10–E12，以及所有与 HTTPS、`SameSite=None` 有关的行为，需要在第 3–5 阶段完成后，在 HTTPS 预发布环境中验证。
