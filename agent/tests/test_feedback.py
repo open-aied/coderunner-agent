@@ -153,6 +153,15 @@ async def test_feedback_reuses_previous_response_id_on_follow_up_turn(client):
     assert "instructions" in fake.responses.calls[0]
     assert "instructions" in fake.responses.calls[1]
     assert fake.responses.calls[1]["previous_response_id"] == "resp_1"
+    # Instructions stay byte-identical across a phase switch (cache-friendly);
+    # the phase change travels in the input instead.
+    assert fake.responses.calls[0]["instructions"] == fake.responses.calls[1]["instructions"]
+    assert 'phase="planning"' in fake.responses.calls[0]["input"]
+    assert 'phase="error_correction"' in fake.responses.calls[1]["input"]
+    # The exercise is sent on the first turn only.
+    assert "<exercise>" in fake.responses.calls[0]["input"]
+    assert "<exercise>" not in fake.responses.calls[1]["input"]
+    assert "print('bye')" in fake.responses.calls[1]["input"]
     assert await fetch_last_response_id(EN_SESSION_KEY) == "resp_2"
 
 
