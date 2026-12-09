@@ -60,6 +60,5 @@
 
 ## 5. 其它工作备注
 
-- **部署环境的 `.env`**：需要手动把 `OPENAI_REASONING_EFFORT` 改成 `low`（`.env` 不进 git；本地已改）。
 - **真实模型评测脚本**：脚本放在会话的临时目录，没有入库。如果需要复现，应把脚本整理后放进仓库（例如 `agent/scripts/`）。
 - **分支**：prompt 重构在 `prompt-restructure` 分支（提交 `e5b12c7`）。`cursor/localhost-agent-url` 分支上另有一个尚未推送的提交 `5fe6116`（把学生端 agent URL 指向 localhost），与本次重构无关。
