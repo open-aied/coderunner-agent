@@ -110,7 +110,7 @@ async def test_feedback_starts_new_session_and_persists_response_id(client):
     call = fake.responses.calls[0]
     assert call["model"] == "gpt-5.4-mini-2026-03-17"
     assert call["store"] is True
-    assert call["reasoning"] == {"effort": "low"}
+    assert call["reasoning"] == {"effort": "none"}
     assert call["max_output_tokens"] == 600
     assert "instructions" in call
     assert "Response language: Write the entire feedback in English." in call["instructions"]

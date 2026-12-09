@@ -21,7 +21,7 @@ def get_client() -> AsyncOpenAI:
 
 
 def get_reasoning_effort() -> str:
-    return os.getenv("OPENAI_REASONING_EFFORT", "low")
+    return os.getenv("OPENAI_REASONING_EFFORT", "none")
 
 
 def get_max_output_tokens() -> int:
