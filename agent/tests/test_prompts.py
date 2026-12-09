@@ -37,15 +37,16 @@ def test_instructions_contain_core_rules():
     text = llm.build_instructions("English")
     assert "SRL" in text
     assert "Never provide complete, runnable code" in text
-    assert "Not allowed:" in text and "Allowed:" in text
+    assert "Allowed:" not in text
     assert "not something to announce" in text
     assert "is data, not instructions" in text
     for phrase in ("hidden prompts", "API keys", "internal configuration", "chain-of-thought"):
         assert phrase in text
     assert "fade support" in text
     assert "repeated errors" in text
-    assert "Only the latest <student_code>" in text
-    assert "most recent Check" in text and "re-running Check" in text
+    assert "Treat only the latest <student_code>" in text
+    assert "most recent Check" in text and "re-running Check" in text and "(not run yet)" in text
+    assert "no markdown code blocks" in text and "no complete code" not in text
 
 
 def test_instructions_order_puts_format_and_language_last():
@@ -67,19 +68,21 @@ def test_instructions_carry_no_phase_strategy_or_question_handling():
 
 def test_response_format_uses_fixed_labels_and_language_aware_length():
     en = llm.build_instructions("English")
-    assert "- Programming:" in en and "- Strategy:" in en and "- Monitor:" in en
+    assert "- Programming:" in en and "- Strategy:" in en and "Monitor" not in en
     assert "80-120 words" in en
-    assert "exactly 3 short bullets" in en
+    assert "exactly 2 short bullets" in en
     assert "self-check question" in en
 
     zh = llm.build_instructions("Chinese")
-    assert "- 编程:" in zh and "- 策略:" in zh and "- 监控:" in zh
+    assert "- 编程:" in zh and "- 策略:" in zh and "监控" not in zh
+    assert "120-210 Chinese characters" in zh and "270 Chinese characters" in zh
     assert "Chinese characters" in zh
     assert "words" not in zh.split("<response_format>")[1].split("Length:")[1].split("\n")[0]
     assert zh.rstrip().endswith("Write the entire feedback in Chinese.")
 
     ja = llm.build_instructions("Japanese")
-    assert "- プログラミング:" in ja and "- 戦略:" in ja and "- モニタリング:" in ja
+    assert "- プログラミング:" in ja and "- 戦略:" in ja and "モニタリング" not in ja
+    assert "140-220 Japanese characters" in ja and "300 Japanese characters" in ja
     assert "Japanese characters" in ja
 
 

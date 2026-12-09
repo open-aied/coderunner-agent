@@ -16,7 +16,7 @@
 - 参考：[Prompt caching 指南](https://developers.openai.com/api/docs/guides/prompt-caching)、[Prompt Caching 201](https://developers.openai.com/cookbook/examples/prompt_caching_201)、[社区报告：偶发 cached_tokens=0](https://community.openai.com/t/prompt-caching-returns-cached-tokens-0-intermittently-same-static-prefix-same-prompt-cache-key/1386029)
 
 ### 与当前实现的关系
-- 当前 instructions 约 800 token，第 1 轮总长不到 1,024，**第 1、2 轮无法命中缓存**，从第 3 轮起命中自己的历史。
+- 当前首轮总长约 770–870 token，不到 1,024，**第 1、2 轮无法命中缓存**；实测从第 3 或第 4 轮起命中自己的历史。
 - 所以**平均对话轮数**决定了优化方向：
   - 平均 ≤2 轮：只有让共用开头超过 1,024 token 才有收益，而且请求要能落到已有缓存的机器上。
   - 平均 ≥4 轮：开销主要在历史，重点是让同一个学生的请求稳定落到同一台机器。
