@@ -15,7 +15,11 @@
 ### 1. 环境
 
 ```bash
-scripts/lti-dev.sh up
+scripts/lti-demo.sh up
+```
+
+```bash
+scripts/lti-demo.sh seed
 ```
 
 ```bash
@@ -26,6 +30,9 @@ scripts/lti-demo.sh check
 scripts/lti-demo.sh reset
 ```
 
+- 所有准备命令都通过 `scripts/lti-demo.sh` 执行。`up`、`seed`、`status`、`down` 会转交给 `scripts/lti-dev.sh`。
+- `up` 第一次运行会安装 Moodle，需要 3–5 分钟。等待期间会打印 `.`，每 30 秒打印一行容器日志。之后再运行约 15 秒。
+- `seed` 可以重复运行。它会创建演示账号和课程、发布测验，并检查注册状态。
 - `check` 全部显示 ✓ 才能开始。如果提示没有注册，按 [lti-dev/README.md](../lti-dev/README.md) 的“1. 在 Platform 上注册工具”先完成注册。注册只需要做一次，`reset` 不会删除注册。
 - `reset` 把两边恢复到“还没有人启动过”的状态：
   - 删除官方课程里的外部工具活动。
@@ -193,18 +200,18 @@ scripts/lti-demo.sh reset
 如果短期内不再演示：
 
 ```bash
-scripts/lti-dev.sh down
+scripts/lti-demo.sh down
 ```
 
 ## 现场排障
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
-| “Select content” 弹窗一片空白 | 自建 Moodle 不允许被嵌入 | 运行 `scripts/lti-dev.sh seed`（会设置 `allowframembedding=1`），然后刷新页面 |
+| “Select content” 弹窗一片空白 | 自建 Moodle 不允许被嵌入 | 运行 `scripts/lti-demo.sh seed`（会设置 `allowframembedding=1`），然后刷新页面 |
 | 弹窗里没有 “Use existing account”，直接显示内容列表 | 这位教师已经绑定过 | 正常，跳过绑定步骤。如果想重新演示绑定，运行 `scripts/lti-demo.sh reset` |
 | 弹窗里的登录提示 “Invalid login” | 密码输错，或者焦点不在密码框 | 运行 `scripts/lti-demo.sh accounts` 确认密码后重新输入 |
-| Published content 列表是空的 | 绑定的账号不是 `test` 课程的编辑教师 | 运行 `scripts/lti-dev.sh seed` |
+| Published content 列表是空的 | 绑定的账号不是 `test` 课程的编辑教师 | 运行 `scripts/lti-demo.sh seed` |
 | 学生点活动后没有反应 | 弹窗被拦截 | 点击页面上的 “Open in new window” 链接，或者允许 `localhost:8080` 弹窗 |
 | 学生进入后显示的是教师身份，或者身份错乱 | 两个身份共用了同一个浏览器窗口的 Cookie | 学生使用无痕窗口；必要时运行 `scripts/lti-demo.sh reset` 并关闭所有无痕窗口 |
 | 改名后再次进入，名字没有变 | 学生没有重新登录官方 Moodle | `rename` 已经让学生退出登录，在窗口 B 重新登录后再进入 |
-| `check` 显示 `localhost:8080` 无法访问 | Platform 没有运行，或者有人单独执行了 `docker compose up -d moodle` | 运行 `scripts/lti-dev.sh up` |
+| `check` 显示 `localhost:8080` 无法访问 | Platform 没有运行，或者有人单独执行了 `docker compose up -d moodle` | 运行 `scripts/lti-demo.sh up` |

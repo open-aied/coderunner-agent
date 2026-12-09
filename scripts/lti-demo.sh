@@ -2,6 +2,10 @@
 # Demo helper for the LTI 1.3 local test bed. DEVELOPMENT ONLY.
 # Run the demo with docs/lti-demo-script.md; this script prepares state and shows results.
 #
+#   scripts/lti-demo.sh up               start the test bed (same as scripts/lti-dev.sh up)
+#   scripts/lti-demo.sh seed             create demo users/resources (same as scripts/lti-dev.sh seed)
+#   scripts/lti-demo.sh status           containers and registration state (scripts/lti-dev.sh status)
+#   scripts/lti-demo.sh down             stop the test bed (scripts/lti-dev.sh down)
 #   scripts/lti-demo.sh check            check that the test bed is ready for a demo
 #   scripts/lti-demo.sh reset            return both sides to "before the first launch"
 #   scripts/lti-demo.sh accounts         print the demo logins (from .lti-dev/credentials.env)
@@ -22,7 +26,7 @@ PLATFORM="http://localhost:${LTI_DEV_PLATFORM_PORT:-8080}"
 TOOL="http://localhost"
 
 load_credentials() {
-    [ -f "${CREDS}" ] || error "${CREDS} not found; run scripts/lti-dev.sh up && scripts/lti-dev.sh seed first."
+    [ -f "${CREDS}" ] || error "${CREDS} not found; run scripts/lti-demo.sh up && scripts/lti-demo.sh seed first."
     set -a
     # shellcheck disable=SC1090
     . "${CREDS}"
@@ -33,9 +37,10 @@ tool_php()     { docker exec -u www-data cra-moodle php "$@"; }
 platform_php() { docker exec -u www-data cra-lti-platform php "$@"; }
 
 cmd_check() {
-    local ok=true
+    local ok=true running
+    running=$(docker ps --format '{{.Names}}')
     for c in cra-moodle cra-lti-platform cra-agent cra-db; do
-        if docker ps --format '{{.Names}}' | grep -qx "$c"; then
+        if grep -qx "$c" <<<"${running}"; then
             echo "  ✓ container $c"
         else
             echo "  ✗ container $c is not running"; ok=false
@@ -59,7 +64,7 @@ cmd_check() {
             echo "  ✗ tool is not active on the platform; follow lti-dev/README.md step 1"; ok=false
         fi
     fi
-    $ok && info "ready for the demo" || error "not ready; start with: scripts/lti-dev.sh up && scripts/lti-dev.sh seed"
+    $ok && info "ready for the demo" || error "not ready; start with: scripts/lti-demo.sh up && scripts/lti-demo.sh seed"
 }
 
 cmd_reset() {
@@ -157,12 +162,16 @@ print(json.dumps(payload, ensure_ascii=False, indent=2))
 PY
 }
 
+usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; }
+
 case "${1:-}" in
+    up|seed|status|down) exec scripts/lti-dev.sh "$@" ;;
     check)    cmd_check ;;
     reset)    cmd_reset ;;
     accounts) cmd_accounts ;;
     show)     cmd_show ;;
     rename)   shift; cmd_rename "$@" ;;
     decode)   shift; cmd_decode "$@" ;;
-    *)        sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+    "")       usage; exit 1 ;;
+    *)        usage; error "unknown command: $1" ;;
 esac

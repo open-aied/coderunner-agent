@@ -69,19 +69,39 @@ ensure_platform_src() {
 }
 
 wait_for_platform() {
-    local port url
+    local port url start elapsed running dots=false
     port="${LTI_DEV_PLATFORM_PORT:-8080}"
     url="http://localhost:${port}/login/index.php"
     info "waiting for the platform at ${url} (first start installs Moodle, ~3-5 min)..."
-    for _ in $(seq 1 120); do
+    start=$(date +%s)
+    while :; do
         if curl -sf -o /dev/null "${url}"; then
+            $dots && echo
             info "platform is up: http://localhost:${port}"
             return 0
         fi
+        running=$(docker ps --format '{{.Names}}')
+        grep -qx cra-lti-platform <<<"${running}" || {
+            $dots && echo
+            error "cra-lti-platform stopped; check: docker logs cra-lti-platform"
+        }
+        elapsed=$(( $(date +%s) - start ))
+        [ "${elapsed}" -lt 600 ] || {
+            $dots && echo
+            error "platform did not come up in 10 min; check: docker logs cra-lti-platform"
+        }
+        if [ "${elapsed}" -ge 30 ] && [ $((elapsed % 30)) -lt 5 ]; then
+            $dots && echo
+            info "still waiting (${elapsed}s): $(docker logs --tail 1 cra-lti-platform 2>&1 | cut -c1-100)"
+            dots=false
+        else
+            printf '.'; dots=true
+        fi
         sleep 5
     done
-    error "platform did not come up; check: docker logs cra-lti-platform"
 }
+
+usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; }
 
 cmd_up() {
     check_prereqs
@@ -108,7 +128,7 @@ cmd_seed() {
 
 cmd_status() {
     docker ps --filter name=cra- --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
-    if docker ps --format '{{.Names}}' | grep -qx cra-lti-platform; then
+    if grep -qx cra-lti-platform <<<"$(docker ps --format '{{.Names}}')"; then
         ensure_credentials
         docker exec -u www-data -e LTI_DEV_TOOL_TEACHER_PASSWORD cra-moodle php /lti-dev/seed_tool.php \
             --platform-port="${LTI_DEV_PLATFORM_PORT:-8080}" | tail -4
@@ -140,5 +160,6 @@ case "${1:-}" in
     status) cmd_status ;;
     down)   cmd_down ;;
     purge)  cmd_purge ;;
-    *)      sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+    "")     usage; exit 1 ;;
+    *)      usage; error "unknown command: $1" ;;
 esac

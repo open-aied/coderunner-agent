@@ -4,6 +4,11 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+// Updating a seeded user's password makes Moodle send a "password changed" mail, which fails
+// on these localhost sites (no valid noreply address) and prints a misleading "Error:" line.
+// Seeding never needs mail, so switch it off for this CLI run only.
+$CFG->noemailever = true;
+
 /**
  * Let Moodle's curl reach the other Moodle on localhost.
  *
