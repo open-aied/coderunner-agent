@@ -84,7 +84,7 @@ scripts/lti-dev.sh purge
 
 1. 用 `t.tanaka` 登录，进入 `PROG101`，添加活动，选择刚注册的工具（或者直接打开 `http://localhost:8080/course/modedit.php?add=lti&typeid=1&course=2&section=0`）。
 2. 点击 **Select content**。弹窗中的 Tool 页面只提供“Use existing account”：点 Log in，用 `ltidev_toolteacher` 登录，再点 **Link this account** → Continue。
-   - 弹窗空白时，检查 Tool 是否设置了 `allowframembedding=1`。`seed` 会自动设置这一项。
+   - 弹窗空白时，检查 Tool 是否设置了 `allowframembedding=1`。容器启动时的 `configure_lti()`（联调环境设置了 `LTI_ENABLED=true`）和 `seed` 都会设置这一项；浏览器控制台出现 `frame-ancestors` 报错时，检查 `LTI_PLATFORM_HOSTS`。
 3. 在 “Published content” 中勾选测验的 “Add to course”，点 **Add content**，然后保存活动。
 
 ### 3. 学生启动（E1、E2）

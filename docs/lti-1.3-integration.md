@@ -216,16 +216,20 @@ sequenceDiagram
 
 目标：新环境执行 `./setup.sh --prod` 后，LTI 相关开关就已打开，管理员只需要在后台完成注册（§8）。
 
+**状态：已实现（第 2 阶段）。** 本地联调环境也走同一段代码（`docker-compose.lti-dev.yml` 设置 `LTI_ENABLED=true`）。
+
 | 项目 | 做法 |
 |---|---|
-| 新增环境变量 | `.env.example` 新增 `LTI_ENABLED=false`（默认关闭），以及 `LTI_PLATFORM_HOSTS=`（官方 Moodle 的主机名，逗号分隔，供 §7.2 使用） |
-| 启用插件 | `moodle/entrypoint.sh` 新增 `configure_lti()`：当 `LTI_ENABLED=true` 时，用 `admin/cli/cfg.php` 设置 `auth` 包含 `lti`、`enrol_plugins_enabled` 包含 `lti`。**要追加，不能覆盖已有值** |
-| Cookie | 生产模式（`SSL_PROXY=true`）下，在注入 `config.php` 的配置块里增加 `$CFG->cookiesecure = true;`。`auth_lti` 只有在 Cookie 为 secure 时才会把会话 Cookie 设置为 `SameSite=None` |
-| 出站白名单 | 若 `LTI_PLATFORM_HOSTS` 中的主机解析到内网地址，需要从 `curlsecurityblockedhosts` 里放行对应网段（§7.2）。entrypoint 只打印提示，不自动修改，避免误开放 SSRF 防护 |
-| 允许被嵌入 | `LTI_ENABLED=true` 时设置 `allowframembedding=1`。官方 Moodle 的 Deep Linking（“Select content”）在弹窗 iframe 中打开 Tool；不开启时，Tool 返回 `X-Frame-Options: sameorigin`，弹窗一片空白（联调已复现）。开启后 Moodle 不再发送任何防嵌入的响应头，所以**生产环境要在 Apache 上加 `Content-Security-Policy: frame-ancestors 'self' https://lms.school.example`**，只允许官方 Moodle 嵌入，防止点击劫持 |
-| 文档 | README 的 Deployment 一节增加“接入学校 Moodle”，链接到本文 |
+| 新增环境变量 | `.env.example` 的 PRODUCTION 块新增 `LTI_ENABLED`（默认 `false`）和 `LTI_PLATFORM_HOSTS`（官方 Moodle，逗号分隔；写主机名时默认 `https://`，也可以写完整 origin）。`docker-compose.yml` 把两者传给 `moodle` 容器 |
+| 启用插件 | `moodle/entrypoint.sh` 的 `configure_lti()`：用 `admin/cli/cfg.php` 在 `auth` 和 `enrol_plugins_enabled` 中**追加** `lti`，不覆盖已有值，已存在时不重复添加 |
+| Cookie | wwwroot 为 HTTPS 或 `MOODLE_SSL_PROXY=true` 时，用 `cfg.php` 设置 `cookiesecure=1`。`auth_lti` 只有在 `is_moodle_cookie_secure()` 为真时才会把会话 Cookie 设置为 `SameSite=None; Secure`。<br/>（原计划写进 `config.php` 的注入块；改用 `cfg.php`，因为注入块只在首次部署时写入，已有站点拿不到。）wwwroot 不是 HTTPS 时只打印警告 |
+| 允许被嵌入 | 设置 `allowframembedding=1`。官方 Moodle 的 Deep Linking（“Select content”）在弹窗 iframe 中打开 Tool；不开启时，Tool 返回 `X-Frame-Options: sameorigin`，弹窗一片空白（联调已复现） |
+| 限制嵌入方 | 开启嵌入后 Moodle 不再发送防嵌入的响应头。entrypoint 根据 `LTI_PLATFORM_HOSTS` 在**容器内的 Apache** 生成 `conf-enabled/zz-lti-frame-ancestors.conf`：`Content-Security-Policy: frame-ancestors 'self' <官方 Moodle>`，防止点击劫持（镜像启用了 `mod_headers`）。`LTI_PLATFORM_HOSTS` 为空时打印警告 |
+| 出站白名单 | 解析 `LTI_PLATFORM_HOSTS` 中的主机，若是私有地址，打印需要从 `curlsecurityblockedhosts` 中移除的单个 IP（§7.2）。**只提示，不自动修改**，避免误开放 SSRF 防护 |
+| 关闭时 | `LTI_ENABLED=false` 时不修改任何设置（管理员可能手动配置过），只删除 CSP 配置文件 |
+| 文档 | README 的 Deployment 一节增加 “Connecting to a school Moodle (LTI 1.3)” |
 
-`configure_lti()` 和现有的 `configure_session_cookie()` 一样，需要能重复执行（幂等）。
+`configure_lti()` 每次容器启动都会执行，可以重复执行（幂等）。验证记录见 §14.1。
 
 ### 6.2 P1：LTI 身份补充（`local_coderunner_agent`）
 
@@ -362,9 +366,9 @@ Moodle 默认禁止 curl 访问 `10.0.0.0/8`、`172.16.0.0/12`、`192.168.0.0/16
 
 ### 8.1 自建 Moodle（Tool）管理员
 
-1. 确认 §6.1 和 §7 的条件都已满足。
-2. 站点管理 → 插件 → 认证 → 管理认证：启用 **LTI**。
-3. 站点管理 → 插件 → 选课方式 → 管理选课插件：启用 **Publish as LTI tool**。
+1. 确认 §7 的条件都已满足，`.env` 中设置了 `LTI_ENABLED=true` 和 `LTI_PLATFORM_HOSTS`，并已重启 `moodle` 容器（§6.1）。容器日志应出现 `[moodle] LTI enabled: …`；若有私有地址提示，按提示处理（§7.2）。
+2. （第 1 步已自动完成，未使用 `LTI_ENABLED` 时手动操作）站点管理 → 插件 → 认证 → 管理认证：启用 **LTI**。
+3. （同上）站点管理 → 插件 → 选课方式 → 管理选课插件：启用 **Publish as LTI tool**；站点管理 → 安全 → HTTP 安全：勾选 **Allow frame embedding**。
 4. 站点管理 → 插件 → 选课方式 → Publish as LTI tool → **Tool registration** → **Register a platform**：填写名称（例如“学校官方 Moodle”），得到一个**动态注册 URL**（只能使用一次）。
 5. 把动态注册 URL 交给官方 Moodle 管理员。
 
@@ -457,7 +461,7 @@ Moodle 默认禁止 curl 访问 `10.0.0.0/8`、`172.16.0.0/12`、`192.168.0.0/16
 | 阶段 | 内容 | 产出 | 估计 |
 |---|---|---|---|
 | 1 | §6.5 联调环境 + 按 §8 手动走通 E1、E2、E6（**已完成**，见 §14） | `docker-compose.lti-dev.yml`、`lti-dev/`、`scripts/lti-dev.sh` | 1–2 天 |
-| 2 | §6.1 部署自动化 | entrypoint、`.env.example`、README | 0.5 天 |
+| 2 | §6.1 部署自动化（**已完成**） | entrypoint、`.env.example`、README | 0.5 天 |
 | 3 | §6.4 Agent API 加固 | 面板、`api.php`、FastAPI 依赖项、compose、Apache 配置 | 2–3 天 |
 | 4 | §6.2 身份补充 | 观察者、身份表、隐私 provider、测试 | 2 天 |
 | 5 | §6.3 看板与导出 | `api.php` 后处理、`dashboard.js`、测试 | 1–2 天 |
@@ -495,6 +499,7 @@ Moodle 默认禁止 curl 访问 `10.0.0.0/8`、`172.16.0.0/12`、`192.168.0.0/16
 | E1 学生首次启动 | 通过 | 不需要输入密码，直接到达 Tool 的测验页。自动创建 `auth=lti` 账号，用户名为 `enrol_lti_13_<sha1>`，姓名和邮箱正确，`idnumber` 为空（需 §6.2）。课程级 `lti` 选课，`student` 角色在测验上下文。页面为 `embedded` 布局；Agent 面板正常显示，`userId` 为 Tool 账号 id |
 | E2 再次启动 | 通过 | 不新建账号。在 Platform 上改名后，**学生重新登录 Platform** 再启动，Tool 中的姓名和邮箱才会更新（§5.2） |
 | E9 浏览器中已登录其他 Tool 账号 | 通过（顺带验证） | 浏览器里的 Tool 会话原本是教师账号，学生启动后会话切换为学生账号 |
+| 部署自动化（§6.1） | 通过 | 把 `auth`、`enrol_plugins_enabled` 中的 `lti` 删掉、`allowframembedding` 设为 0 后重启容器，三项都恢复；再次重启不会重复添加。`LTI_ENABLED=false` 时不改设置，也不发送 CSP。CSP 为 `frame-ancestors 'self' http://localhost:8080`：从 Platform 页面嵌入正常，从其他站点（`127.0.0.1:8766`）嵌入被浏览器拦截。私有地址提示用 `10.1.2.3` 的测试主机验证 |
 
 ### 14.2 待后续验证
 

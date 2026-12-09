@@ -87,6 +87,31 @@ cp .env.example .env
 Add the reverse-proxy rules from [`deploy/apache-coderunner-agent.conf`](deploy/apache-coderunner-agent.conf)
 to your Apache SSL virtual host, then reload Apache.
 
+### Connecting to a school Moodle (LTI 1.3)
+
+Students can open this site from a link in the school's official Moodle and log in
+automatically over LTI 1.3. In `.env` (production block), set:
+
+```bash
+LTI_ENABLED=true
+# The official Moodle (comma-separated if more than one)
+LTI_PLATFORM_HOSTS=lms.your-school.example
+```
+
+Then run `./setup.sh --prod` (or restart the `moodle` container). On every start the
+container enables the LTI authentication and enrolment plugins, allows framing for
+Deep Linking, forces secure cookies (`SameSite=None` needs HTTPS), and sends
+`Content-Security-Policy: frame-ancestors` so that only the official Moodle can embed
+the site. Check the log for `[moodle] LTI enabled`:
+
+```bash
+docker logs cra-moodle 2>&1 | grep LTI
+```
+
+Registering the official Moodle is still a manual, one-time exchange between both
+admins. Follow §8 of [docs/lti-1.3-integration.md](docs/lti-1.3-integration.md). To try
+the flow locally first, see [lti-dev/README.md](lti-dev/README.md).
+
 ## Network Architecture
 
 ```
