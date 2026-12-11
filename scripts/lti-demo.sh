@@ -135,6 +135,7 @@ def get(*path):
 rows = [
     ("签名算法 / 密钥 id", f'{header.get("alg")} / {header.get("kid")}'),
     ("iss（平台）", get("iss")),
+    ("平台产品 / 版本号", f'{get(C + "tool_platform", "product_family_code")} / {get(C + "tool_platform", "version")}'),
     ("aud（client_id）", get("aud")),
     ("deployment_id", get(C + "deployment_id")),
     ("消息类型", get(C + "message_type")),

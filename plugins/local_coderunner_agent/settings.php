@@ -13,6 +13,30 @@ if ($hassiteconfig) {
         'Asia/Tokyo',
         PARAM_TEXT
     ));
+    $settings->add(new admin_setting_configtext(
+        'local_coderunner_agent/feedback_rate_limit',
+        get_string('feedbackratelimit', 'local_coderunner_agent'),
+        get_string('feedbackratelimit_desc', 'local_coderunner_agent'),
+        10,
+        PARAM_INT
+    ));
+    $settings->add(new admin_setting_heading(
+        'local_coderunner_agent/lti_heading',
+        get_string('ltisettings', 'local_coderunner_agent'),
+        get_string('ltisettings_desc', 'local_coderunner_agent')
+    ));
+    $settings->add(new admin_setting_configcheckbox(
+        'local_coderunner_agent/lti_sync_idnumber',
+        get_string('ltisyncidnumber', 'local_coderunner_agent'),
+        get_string('ltisyncidnumber_desc', 'local_coderunner_agent'),
+        1
+    ));
+    $settings->add(new admin_setting_configcheckbox(
+        'local_coderunner_agent/lti_sync_lang',
+        get_string('ltisynclang', 'local_coderunner_agent'),
+        get_string('ltisynclang_desc', 'local_coderunner_agent'),
+        0
+    ));
     $ADMIN->add('localplugins', $settings);
 
     $ADMIN->add('reports', new admin_externalpage(

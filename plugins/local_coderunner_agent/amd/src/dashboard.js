@@ -36,6 +36,23 @@ define([], function() {
         return String(exerciseId == null ? '' : exerciseId);
     }
 
+    /**
+     * "Name (student number)" when Moodle added identity fields (api.php), else the user id.
+     */
+    function studentLabel(s) {
+        var name = (s.display_name || '').trim();
+        var idnumber = (s.idnumber || '').trim();
+        if (!name) {
+            return idnumber ? idnumber : String(s.user_id);
+        }
+        return idnumber ? name + ' (' + idnumber + ')' : name;
+    }
+
+    function studentSearchText(s) {
+        return [s.user_id, s.display_name, s.idnumber, s.platform_username]
+            .filter(function(v) { return v; }).join(' ').toLowerCase();
+    }
+
     function getFilters() {
         var courseEl = document.getElementById('cra-filter-course');
         var courseId = fixedCourseId || (courseEl ? courseEl.value.trim() : '');
@@ -283,7 +300,8 @@ define([], function() {
             var color = PHASE_COLORS[s.top_phase] || '#6c757d';
             var lastActive = formatDashboardTime(s.last_active, {length: 16});
             html += '<tr>';
-            html += '<td>' + s.user_id + '</td>';
+            html += '<td>' + escapeHtml(studentLabel(s)) +
+                    ' <small class="text-muted">#' + escapeHtml(s.user_id) + '</small></td>';
             html += '<td style="text-align:center">' + s.total_interactions + '</td>';
             html += '<td style="text-align:center"><span class="badge" style="background:' + color +
                     ';color:white;padding:2px 8px;border-radius:10px">' +
@@ -291,7 +309,7 @@ define([], function() {
             html += '<td style="text-align:center">' + s.unique_exercises + '</td>';
             html += '<td style="text-align:center;color:#666">' + lastActive + '</td>';
             html += '<td style="text-align:center"><a href="#" class="cra-view-detail" data-userid="' +
-                    s.user_id + '">View Detail</a></td>';
+                    escapeHtml(s.user_id) + '">View Detail</a></td>';
             html += '</tr>';
         });
         tbody.innerHTML = html;
@@ -304,7 +322,7 @@ define([], function() {
             if (!data) { return; }
             var detail = document.getElementById('cra-student-detail');
             detail.style.display = 'block';
-            document.getElementById('cra-detail-title').textContent = 'Student: ' + data.user_id;
+            document.getElementById('cra-detail-title').textContent = 'Student: ' + studentLabel(data);
 
             // Phase doughnut
             var dist = data.phase_distribution || [];
@@ -411,7 +429,7 @@ define([], function() {
             document.getElementById('cra-student-search').addEventListener('input', function() {
                 var q = this.value.toLowerCase();
                 var filtered = allStudents.filter(function(s) {
-                    return s.user_id.toLowerCase().indexOf(q) !== -1;
+                    return studentSearchText(s).indexOf(q) !== -1;
                 });
                 renderStudentTable(filtered);
             });

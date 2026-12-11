@@ -130,7 +130,7 @@ scripts/lti-demo.sh show
 |---|---|
 | 第 3 节：官方 sub 4 → 新建账号，`auth = lti`，用户名 `enrol_lti_13_…` | 第一次进入时自动建号。以 (官方地址, 官方用户 id) 作为唯一标识，以后每次进入都对应这个账号 |
 | 姓名 Hanako Suzuki、邮箱 | 来自 LTI 消息，每次进入都会同步 |
-| 学号 “（空）” | 官方 Moodle 发送了学号，但 Moodle 自带功能不保存，这是下一步要开发的（规格 §6.2） |
+| 学号 S2026001 | 官方 Moodle 发送的学号（`lis.person_sourcedid`），由本项目插件在登录时保存，并写入账号的 ID number（规格 §6.2） |
 | 第 4 节：`lti` 选课，`student` 角色在“活动 #2” | 自动选课，角色只作用于这个测验 |
 | 第 5 节：AGS lineitem、NRPS 地址 | 官方 Moodle 告诉我们“成绩写到哪里”“名单从哪里取” |
 
@@ -158,7 +158,9 @@ scripts/lti-demo.sh decode
 - 会实际调用 OpenAI，产生费用。
 - 调用后运行 `scripts/lti-demo.sh show`，第 6 节会出现这个账号的 `user_id` 和交互次数。
 
-**如实说明**：面板现在是从浏览器直接调用 Agent API，`user_id` 由页面填写。正式接入全校之前，要改成经过 Moodle 转发、由服务器填写身份（规格 §6.4）。
+**讲解安全设计**（可打开 DevTools → Network 展示）：面板请求的是自建 Moodle 的 `/local/coderunner_agent/api.php`，不是 Agent API。请求里只有“哪次作答的第几题”和代码；是谁、哪门课、哪道题由服务器根据登录状态填写，浏览器改不了。Agent API 只接受带共享密钥的 Moodle 请求（规格 §6.4）。
+
+**教师看板**（可选）：用自建 Moodle 管理员打开 http://localhost/local/coderunner_agent/index.php?course_id=2，学生列显示“Hanako Suzuki (S2026001)”，导出的 CSV 中也有姓名和学号列（规格 §6.3）。
 
 ## 场景 5：资料同步（2 分钟）
 
@@ -186,10 +188,12 @@ scripts/lti-demo.sh show
 
 | 已在本地验证 | 尚未完成或尚未验证 |
 |---|---|
-| 一键进入、自动建号、自动选课 | 保存学号和官方用户名（§6.2） |
-| 姓名、邮箱自动同步 | 看板显示“姓名（学号）”（§6.3） |
-| 教师在官方课程中选择内容（Deep Linking） | Agent API 加固（§6.4，接入全校前必须完成） |
-| 收到成绩服务和名单服务的地址 | 成绩实际回传（E8）、HTTPS 与 Safari 环境下的表现（E10） |
+| 一键进入、自动建号、自动选课 | 成绩实际回传（E8） |
+| 姓名、邮箱自动同步；学号和官方用户名保存（§6.2） | HTTPS 与跨站 Cookie、Safari 下的表现（E10 等） |
+| 教师在官方课程中选择内容（Deep Linking） | 与学校管理员完成真实注册 |
+| 面板经 Moodle 代理、Agent API 共享密钥（§6.4） | |
+| 看板和导出显示“姓名（学号）”（§6.3） | |
+| 收到成绩服务和名单服务的地址 | |
 
 ## 演示后
 

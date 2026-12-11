@@ -50,6 +50,25 @@ configure_session_cookie() {
     php "${MOODLE_DIR}/admin/cli/cfg.php" --name=cookieprefix --set='' >/dev/null 2>&1 || true
 }
 
+# ── Agent API shared secret (docs/lti-1.3-integration.md §6.4 H5) ─────────────
+# Moodle is the only caller of the Agent API; it sends this secret in X-CRA-Token.
+# Stored in the plugin config on every boot so a changed .env takes effect on restart.
+configure_agent_secret() {
+    [ -f "${MOODLE_DIR}/admin/cli/cfg.php" ] || return 0
+    if [ -z "${AGENT_SHARED_SECRET:-}" ]; then
+        echo "[moodle] WARNING AGENT_SHARED_SECRET is not set; the Agent API is not protected by a shared secret."
+        return 0
+    fi
+    local current
+    current=$(php "${MOODLE_DIR}/admin/cli/cfg.php" --component=local_coderunner_agent \
+        --name=agent_shared_secret 2>/dev/null || true)
+    if [ "${current}" != "${AGENT_SHARED_SECRET}" ]; then
+        php "${MOODLE_DIR}/admin/cli/cfg.php" --component=local_coderunner_agent \
+            --name=agent_shared_secret --set="${AGENT_SHARED_SECRET}" >/dev/null
+        echo "[moodle] Agent API shared secret updated"
+    fi
+}
+
 # ── LTI 1.3 tool (docs/lti-1.3-integration.md §6.1) ───────────────────────────
 # LTI_ENABLED=true turns this Moodle into an LTI tool the school's official Moodle can
 # launch. Every step is idempotent, and LTI_ENABLED=false changes nothing (an admin may
@@ -243,6 +262,7 @@ php "${MOODLE_DIR}/admin/cli/upgrade.php" --non-interactive 2>&1 | tail -5 || tr
 
 configure_moodle_timezone
 configure_session_cookie
+configure_agent_secret
 configure_lti
 
 # ── Cron (every minute) + nightly cron-log truncation ───────────────────────
