@@ -113,8 +113,9 @@ teacher adds a course-level LTI 1.3 tool (public key type "RSA key"). Teachers d
 themselves from their course here: **More → Connect to the university Moodle**
 (`/local/coderunner_agent/lti.php`). It shows the values to enter, lets them choose
 where students land (the course page, one quiz, or Deep Linking), and checks the
-connection. Admins see every connection under Site administration → Plugins → Local
-plugins → LTI connections to the university Moodle. The same steps from the command line:
+connection; the step-by-step guide for teachers is
+[docs/lti-teacher-guide.md](docs/lti-teacher-guide.md). Admins see every connection under
+Site administration → Plugins → Local plugins → LTI connections to the university Moodle. The same steps from the command line:
 
 ```bash
 scripts/lti-course-tool.sh prepare "PROG101 2027"   # prints what the teacher enters
@@ -164,6 +165,7 @@ coderunner-agent/
 ├── plugins/
 │   └── local_coderunner_agent/     # Moodle local plugin (dashboard + API proxy)
 ├── deploy/                         # Apache reverse-proxy config
+├── docs/                           # LTI 1.3 spec, architecture, demo script, teacher guide
 ├── figures/                        # Architecture & UI figures
 ├── moodle/                         # Moodle Docker build context
 ├── docker-compose.yml              # Container orchestration (env-driven)

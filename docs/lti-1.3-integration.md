@@ -358,6 +358,8 @@ H1–H3、H5、H6 是接入全校前的必要条件；H4、H7 可以紧接着完
 
 #### 页面 A：课程内的“连接大学 Moodle”（教师自助）
 
+教师用的操作说明见 [lti-teacher-guide.md](lti-teacher-guide.md)。
+
 入口：自建 Moodle 课程的“更多”菜单。地址 `local/coderunner_agent/lti.php?courseid=…`，需要课程级权限 `local/coderunner_agent:managelti`（默认授予 editingteacher、manager）。一门课可以有多个连接（例如对应大学的两个班）。
 
 向导三步，对应 §8.2：
