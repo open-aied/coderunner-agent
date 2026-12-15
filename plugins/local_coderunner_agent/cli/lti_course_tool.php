@@ -16,6 +16,7 @@
 
 /**
  * Register a course-level LTI 1.3 tool of the official Moodle with this site (enrol_lti), in two steps.
+ * The logic lives in \local_coderunner_agent\lti\course_tool_registration, shared with lti.php.
  *
  * A course tool gets its client ID only after the teacher saves it, so registration takes two steps:
  *   1. prepare  → draft registration + the values the teacher types into the course tool form
@@ -34,16 +35,11 @@ require(__DIR__ . '/../../../config.php');
 require_once($CFG->libdir . '/clilib.php');
 require_once($CFG->libdir . '/filelib.php');
 
-use enrol_lti\local\ltiadvantage\repository\application_registration_repository;
-use enrol_lti\local\ltiadvantage\repository\context_repository;
-use enrol_lti\local\ltiadvantage\repository\deployment_repository;
-use enrol_lti\local\ltiadvantage\repository\resource_link_repository;
-use enrol_lti\local\ltiadvantage\repository\user_repository;
-use enrol_lti\local\ltiadvantage\service\application_registration_service;
-use enrol_lti\local\ltiadvantage\service\tool_deployment_service;
+use local_coderunner_agent\lti\course_tool_registration;
 
 $usage = <<<EOT
 Register a course-level LTI 1.3 tool of the official Moodle (two steps).
+Teachers do the same in the course: More > Connect to the university Moodle (lti.php).
 
 Usage:
   lti_course_tool.php --prepare --name="PROG101 2027"
@@ -82,143 +78,76 @@ if ($options['help'] || count($actions) !== 1) {
     exit($options['help'] ? 0 : 2);
 }
 
-$regrepo = new application_registration_repository();
-$deprepo = new deployment_repository();
-$regservice = new application_registration_service($regrepo, $deprepo, new resource_link_repository(),
-    new context_repository(), new user_repository());
+$service = new course_tool_registration();
 
-switch ($actions[0]) {
-    case 'publickey':
-        echo local_cra_cli_public_key();
-        break;
+try {
+    switch ($actions[0]) {
+        case 'publickey':
+            echo course_tool_registration::public_key();
+            break;
 
-    case 'prepare':
-        local_cra_cli_require_lti();
-        $name = trim($options['name']);
-        if ($name === '') {
-            cli_error('--name is required, e.g. --name="PROG101 2027"');
-        }
-        $draft = $regservice->create_draft_application_registration((object) ['name' => $name]);
-        cli_writeln("Draft registration {$draft->get_id()} created: {$name}");
-        cli_writeln('');
-        local_cra_cli_teacher_sheet($draft);
-        break;
+        case 'prepare':
+            if (trim($options['name']) === '') {
+                cli_error('--name is required, e.g. --name="PROG101 2027"');
+            }
+            $draft = $service->create_draft($options['name'], null, (int) get_admin()->id);
+            cli_writeln("Draft registration {$draft->get_id()} created: {$draft->get_name()}");
+            cli_writeln('');
+            local_cra_cli_teacher_sheet($service, $draft->get_id());
+            break;
 
-    case 'show':
-        $registration = $regrepo->find((int) $options['regid']);
-        if (!$registration) {
-            cli_error('No registration with --regid=' . (int) $options['regid']);
-        }
-        local_cra_cli_teacher_sheet($registration);
-        break;
+        case 'show':
+            local_cra_cli_teacher_sheet($service, (int) $options['regid']);
+            break;
 
-    case 'complete':
-        local_cra_cli_require_lti();
-        $registration = $regrepo->find((int) $options['regid']);
-        if (!$registration) {
-            cli_error('No registration with --regid=' . (int) $options['regid'] . '. Run --list.');
-        }
-        $platform = rtrim(trim($options['platform']), '/');
-        if (!preg_match('#^https?://[^/\s]+(/[^\s]*)?$#', $platform)) {
-            cli_error('--platform must be the official Moodle wwwroot, e.g. https://lms.example');
-        }
-        $clientid = trim($options['clientid']);
-        $deploymentid = trim($options['deploymentid']);
-        if ($clientid === '' || !preg_match('/^[A-Za-z0-9._-]{1,1333}$/', $clientid)) {
-            cli_error('--clientid is required (shown on the saved course tool edit page)');
-        }
-        if (!preg_match('/^[1-9][0-9]*$/', $deploymentid)) {
-            cli_error('--deploymentid must be the typeid number from the course tool edit page URL');
-        }
-        $other = $regrepo->find_by_platform($platform, $clientid);
-        if ($other && $other->get_id() != $registration->get_id()) {
-            cli_error("Client ID {$clientid} is already registered as registration {$other->get_id()} "
-                . "({$other->get_name()}).");
-        }
+        case 'complete':
+            $regid = (int) $options['regid'];
+            $result = $service->complete($regid, $options['platform'], $options['clientid'], $options['deploymentid'],
+                false);
+            $summary = $service->summary($service->get_registration($regid));
+            if (!$result->deploymentcreated) {
+                cli_writeln("Deployment {$options['deploymentid']} already exists.");
+            }
+            cli_writeln("Registration {$regid} complete: issuer {$summary->platform}, client ID {$summary->clientid}, "
+                . 'deployment ' . implode(', ', $summary->deploymentids) . '.');
+            if ($result->check->ok) {
+                cli_writeln('OK: ' . $result->check->message);
+                exit(0);
+            }
+            cli_writeln('WARNING: ' . $result->check->message);
+            cli_writeln('  Launches will fail until this works. Rerun --complete to check again.');
+            exit(1);
 
-        $regservice->update_application_registration((object) [
-            'id' => $registration->get_id(),
-            'name' => $registration->get_name(),
-            'platformid' => $platform,
-            'clientid' => $clientid,
-            'authenticationrequesturl' => $platform . '/mod/lti/auth.php',
-            'accesstokenurl' => $platform . '/mod/lti/token.php',
-            'jwksurl' => $platform . '/mod/lti/certs.php',
-        ]);
-        if ($deprepo->find_by_registration($registration->get_id(), $deploymentid)) {
-            cli_writeln("Deployment {$deploymentid} already exists.");
-        } else {
-            (new tool_deployment_service($regrepo, $deprepo, new resource_link_repository(),
-                new context_repository(), new user_repository()))->add_tool_deployment((object) [
-                    'registration_id' => $registration->get_id(),
-                    'deployment_id' => $deploymentid,
-                    'deployment_name' => $registration->get_name(),
-                ]);
-        }
-        cli_writeln("Registration {$registration->get_id()} complete: issuer {$platform}, client ID {$clientid}, "
-            . "deployment {$deploymentid}.");
-        exit(local_cra_cli_check_platform($platform) ? 0 : 1);
-
-    case 'list':
-        local_cra_cli_list($regrepo, $deprepo);
-        break;
+        case 'list':
+            local_cra_cli_list($service);
+            break;
+    }
+} catch (moodle_exception $e) {
+    cli_error($e->getMessage());
 }
 exit(0);
 
 /**
- * Stop unless LTI is enabled on this site (LTI_ENABLED=true sets this up at container start).
- */
-function local_cra_cli_require_lti(): void {
-    if (!enrol_is_enabled('lti') || !is_enabled_auth('lti')) {
-        cli_error('enrol_lti or auth_lti is disabled. Set LTI_ENABLED=true in .env and restart the moodle container.');
-    }
-}
-
-/**
- * This site's LTI 1.3 public key in PEM form.
- */
-function local_cra_cli_public_key(): string {
-    $private = get_config('enrol_lti', 'lti_13_privatekey');
-    $key = $private ? openssl_pkey_get_private($private) : false;
-    if (!$key) {
-        cli_error('enrol_lti has no LTI 1.3 key yet. Open Site administration > Plugins > Enrolments > '
-            . 'Publish as LTI tool > Tool registration once, or run cron.');
-    }
-    return openssl_pkey_get_details($key)['key'];
-}
-
-/**
  * Print the values the teacher enters in the official Moodle's course tool form.
  *
- * @param \enrol_lti\local\ltiadvantage\entity\application_registration $registration
+ * @param course_tool_registration $service
+ * @param int $regid
  */
-function local_cra_cli_teacher_sheet($registration): void {
-    global $CFG;
-    $launch = $CFG->wwwroot . '/enrol/lti/launch.php';
-    $deeplink = $CFG->wwwroot . '/enrol/lti/launch_deeplink.php';
-    $rows = [
-        ['ツール名 (Tool name)', $registration->get_name()],
-        ['ツールURL (Tool URL)', $launch],
-        ['LTIバージョン (LTI version)', 'LTI 1.3'],
-        ['公開鍵タイプ (Public key type)', 'RSAキー (RSA key)'],
-        ['公開鍵 (Public key)', '(the PEM block below)'],
-        ['ログイン開始URL (Initiate login URL)', $CFG->wwwroot . '/enrol/lti/login.php?id=' . $registration->get_uniqueid()],
-        ['リダイレクトURI (Redirection URI(s)), one per line', $launch . "\n    " . $deeplink],
-        ['デフォルト起動コンテナ (Default launch container)', '新しいウィンドウ (New window)'],
-        ['ディープリンクをサポートする (Supports Deep Linking)', 'checked'],
-        ['コンテンツ選択URL (Content Selection URL)', $deeplink],
-        ['IMS LTI課題および評定サービス (AGS)', '評定同期にのみ使用する (grade sync only), if grades are wanted'],
-        ['ランチャ名をツールと共有する (Share name)', '常に (Always)'],
-        ['ランチャのメールをツールと共有する (Share email)', '常に (Always)'],
-    ];
+function local_cra_cli_teacher_sheet(course_tool_registration $service, int $regid): void {
+    $registration = $service->get_registration($regid);
+    $sheet = $service->teacher_sheet($registration, '');
     cli_writeln('── For the teacher: official Moodle > course > More > LTI External tools > Add tool ──');
     // Label and value on separate lines: Japanese labels do not line up in a padded column.
-    foreach ($rows as [$label, $value]) {
-        cli_writeln($label);
-        cli_writeln('    ' . $value);
+    foreach ($sheet as $row) {
+        cli_writeln($row['label']);
+        if (strpos($row['label'], 'カスタムパラメータ') === 0) {
+            cli_writeln('    id=<uuid> from --list to fix where launches go, or empty to choose per activity (Deep Linking)');
+            continue;
+        }
+        foreach (explode("\n", $row['value']) as $line) {
+            cli_writeln('    ' . $line);
+        }
     }
-    cli_writeln('');
-    echo local_cra_cli_public_key();
     cli_writeln('');
     cli_writeln('── After saving: open the tool\'s edit page again and send back ──');
     cli_writeln('  client ID      = クライアントID field on that page');
@@ -227,53 +156,20 @@ function local_cra_cli_teacher_sheet($registration): void {
         . ' <official Moodle URL> <client ID> <typeid>');
     cli_writeln('');
     cli_writeln('Each quiz must also be published on this site: course > Published as LTI tools > Add (LTI 1.3).');
-    cli_writeln('Teachers then pick it with "Select content" (Deep Linking) when adding the activity, or add');
-    cli_writeln('the custom parameter id=<uuid> (see --list) to the activity.');
-}
-
-/**
- * Fetch the platform's public keys the way enrol_lti does, so a blocked or unreachable host shows up now.
- *
- * @param string $platform official Moodle wwwroot
- * @return bool true when the keys were fetched
- */
-function local_cra_cli_check_platform(string $platform): bool {
-    $url = $platform . '/mod/lti/certs.php';
-    $curl = new curl();
-    $body = $curl->get($url, [], ['CURLOPT_TIMEOUT' => 15]);
-    $info = $curl->get_info();
-    $keys = json_decode((string) $body, true);
-    if (!empty($keys['keys'])) {
-        cli_writeln("OK: fetched the platform's public keys from {$url}.");
-        return true;
-    }
-    $host = parse_url($platform, PHP_URL_HOST);
-    $ips = $host ? (gethostbynamel($host) ?: []) : [];
-    cli_writeln("WARNING: could not fetch {$url} (HTTP " . ($info['http_code'] ?? 0) . ', '
-        . ($curl->get_errno() ? $curl->error : trim(strip_tags((string) $body))) . ').');
-    // Moodle's curl returns the "URL is blocked" message as the body, without an error number.
-    if (stripos((string) $body, 'blocked') !== false) {
-        cli_writeln('  Moodle blocks this address. Remove only ' . ($ips ? implode(', ', $ips) : $host)
-            . ' from Site administration > Security > HTTP security > cURL blocked hosts (§7.2).');
-    }
-    cli_writeln('  Launches will fail until this works. Rerun --complete to check again.');
-    return false;
 }
 
 /**
  * List registrations with their deployments, and the published LTI 1.3 resources.
  *
- * @param application_registration_repository $regrepo
- * @param deployment_repository $deprepo
+ * @param course_tool_registration $service
  */
-function local_cra_cli_list(application_registration_repository $regrepo, deployment_repository $deprepo): void {
+function local_cra_cli_list(course_tool_registration $service): void {
     global $DB;
     cli_writeln('── Registrations ──');
-    foreach ($regrepo->find_all() as $reg) {
-        $deps = array_map(fn($d) => $d->get_deploymentid(), $deprepo->find_all_by_registration($reg->get_id()));
-        cli_writeln(sprintf('  #%d  %-24s %s  client %s  deployments [%s]', $reg->get_id(), $reg->get_name(),
-            $reg->is_complete() ? (string) $reg->get_platformid() : '(draft: run --complete)',
-            $reg->get_clientid() ?? '-', implode(', ', $deps)));
+    foreach ($service->all_connections() as $c) {
+        cli_writeln(sprintf('  #%d  %-24s %s  client %s  deployments [%s]', $c->id, $c->name,
+            $c->complete ? $c->platform : '(draft: run --complete)', $c->clientid ?? '-',
+            implode(', ', $c->deploymentids)));
     }
     cli_writeln('');
     cli_writeln('── Published LTI 1.3 resources (custom parameter id=<uuid>) ──');

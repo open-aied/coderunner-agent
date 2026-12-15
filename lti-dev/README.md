@@ -71,7 +71,7 @@ scripts/lti-dev.sh purge
 
 ## 手动联调步骤
 
-`seed` 已经完成课程级工具注册（规格 §8.2），接下来按规格 §8.4 在浏览器中操作。想手动演练教师填写表单的过程时，执行 `scripts/lti-course-tool.sh prepare "<名称>"`，用 `t.tanaka` 在 `PROG101` → More → LTI External tools → Add tool 中按清单填写，再执行 `complete`。
+`seed` 已经完成课程级工具注册（规格 §8.2），接下来按规格 §8.4 在浏览器中操作。想手动演练教师自助注册的过程时，用 `ltidev_toolteacher` 登录 http://localhost，在课程 `test` → More → Connect to the university Moodle 中新建连接并选择跳转目标，再用 `t.tanaka` 在 `PROG101` → More → LTI External tools → Add tool 中按页面上的清单填写，保存后把编辑页网址和 client ID 填回页面（规格 §6.6）。命令行的等价做法是 `scripts/lti-course-tool.sh prepare "<名称>"` 和 `complete`。
 
 ### 1. 在 Platform 课程中添加活动（Platform 教师，E6）
 

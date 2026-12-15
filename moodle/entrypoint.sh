@@ -72,7 +72,8 @@ configure_agent_secret() {
 # ── LTI 1.3 tool (docs/lti-1.3-integration.md §6.1) ───────────────────────────
 # LTI_ENABLED=true turns this Moodle into an LTI tool the school's official Moodle can
 # launch. Every step is idempotent, and LTI_ENABLED=false changes nothing (an admin may
-# have set LTI up by hand). Platform registration itself stays manual (§8).
+# have set LTI up by hand). Each course is then registered on lti.php or with
+# scripts/lti-course-tool.sh (§6.6, §8.2).
 LTI_CSP_CONF="/etc/apache2/conf-enabled/zz-lti-frame-ancestors.conf"
 
 cfg_get() { php "${MOODLE_DIR}/admin/cli/cfg.php" --name="$1" 2>/dev/null || true; }
@@ -157,6 +158,14 @@ CSPEOF
     else
         rm -f "${LTI_CSP_CONF}"
         echo "[moodle] LTI: WARNING LTI_PLATFORM_HOSTS is empty, so any site can embed this Moodle. Set it to the official Moodle."
+    fi
+    # lti.php only accepts these official Moodle addresses (docs/lti-1.3-integration.md §6.6).
+    local stored
+    stored=$(php "${MOODLE_DIR}/admin/cli/cfg.php" --component=local_coderunner_agent \
+        --name=lti_platform_origins 2>/dev/null || true)
+    if [ "${stored}" != "${origins}" ]; then
+        php "${MOODLE_DIR}/admin/cli/cfg.php" --component=local_coderunner_agent \
+            --name=lti_platform_origins --set="${origins}" >/dev/null
     fi
     echo "[moodle] LTI enabled: auth_lti + enrol_lti on, framing allowed for: ${origins:-any site}"
 }

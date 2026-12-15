@@ -55,7 +55,7 @@ function local_coderunner_agent_export_download_filename(string $endpoint, array
 }
 
 /**
- * Add the Agent Dashboard link to course navigation for teachers.
+ * Add the Agent Dashboard and "Connect to the university Moodle" links to course navigation for teachers.
  */
 function local_coderunner_agent_extend_navigation_course(navigation_node $navigation, stdClass $course, context_course $context) {
     if (has_capability('local/coderunner_agent:viewdashboard', $context)) {
@@ -66,6 +66,16 @@ function local_coderunner_agent_extend_navigation_course(navigation_node $naviga
             null,
             'coderunner_agent_dashboard',
             new pix_icon('i/report', '')
+        );
+    }
+    if (has_capability('local/coderunner_agent:managelti', $context) && enrol_is_enabled('lti')) {
+        $navigation->add(
+            get_string('lti_pagetitle', 'local_coderunner_agent'),
+            new moodle_url('/local/coderunner_agent/lti.php', ['courseid' => $course->id]),
+            navigation_node::TYPE_SETTING,
+            null,
+            'coderunner_agent_lti',
+            new pix_icon('i/externallink', '')
         );
     }
 }

@@ -15,7 +15,7 @@
    - P1 Agent API 加固：学校全体学生都能访问后，当前“浏览器直连、`user_id` 由前端填写”的方式不再可接受。
 4. **学生启动默认使用“新窗口”**，不嵌入 iframe。iframe 依赖第三方 Cookie，Safari 无法可靠使用（见 §7.3）。但教师使用 Deep Linking（“Select content”）时，官方 Moodle 一定会用 iframe 打开 Tool，所以 Tool 必须允许被嵌入（§6.1、§7.3）。
 5. 第 1 阶段的本地联调已跑通 E1（学生首次启动）、E2（再次启动与资料同步）、E6（Deep Linking），记录见 §14。
-6. **接入方式：每门课程由教师添加“课程级工具”，公钥类型选 RSA key**（§8）。大学站点管理员不需要更改任何设置：LTI 1.3、共享姓名和邮箱、Deep Linking、成绩服务都能在课程级工具中设置。使用 RSA 公钥后，大学 Moodle 不需要从服务器端访问我方。我方用 `scripts/lti-course-tool.sh` 分两步完成注册。
+6. **接入方式：每门课程由教师添加“课程级工具”，公钥类型选 RSA key**（§8）。大学站点管理员不需要更改任何设置：LTI 1.3、共享姓名和邮箱、Deep Linking、成绩服务都能在课程级工具中设置。使用 RSA 公钥后，大学 Moodle 不需要从服务器端访问我方。教师在自建 Moodle 课程的“连接大学 Moodle”页面自助完成注册（§6.6）；运维和本地联调也可以用 `scripts/lti-course-tool.sh`。
 
 ## 1. 背景与目标
 
@@ -348,6 +348,76 @@ H1–H3、H5、H6 是接入全校前的必要条件；H4、H7 可以紧接着完
 
 另一种快速自测方式是用公开的 LTI 测试平台（例如 saLTIre）作为 Platform。只要求自建端能访问公网，适合在自建 Moodle 尚未公网可达时验证 JWT 和 claim 的处理。
 
+### 6.6 P1：课程级工具的注册与管理页面
+
+**状态：已实现（插件版本 2026121600，2026-12-16 在联调环境中验证，§14.2）。** 与设计的差异：跳转目标存为 `target`（`course`、`cm:<id>` 或 `deeplinking`），不存 uuid，因为选择时目标可能还没有发布；允许的大学 Moodle 由 entrypoint 根据 `LTI_PLATFORM_HOSTS` 写入插件配置 `lti_platform_origins`（空格分隔的 origin）。
+
+**问题**：§8.2 的注册现在要靠我方在服务器上执行 `scripts/lti-course-tool.sh`。上线后课程多、教师多，每门课都找运维不现实。Moodle 自带的“Tool registration”页面（`enrol/lti/register_platform.php`）可以手动登记平台，但只有站点管理员能用，只显示 JWKS 地址而不显示课程级工具需要的 PEM 公钥，授权、令牌、公钥三个地址要手填，没有日文填写清单，也不检查能否取得大学公钥。
+
+**做法**：在 `local_coderunner_agent` 中增加两个页面，和 CLI 共用同一个注册服务类。CLI 保留，用于运维和本地联调。
+
+#### 页面 A：课程内的“连接大学 Moodle”（教师自助）
+
+入口：自建 Moodle 课程的“更多”菜单。地址 `local/coderunner_agent/lti.php?courseid=…`，需要课程级权限 `local/coderunner_agent:managelti`（默认授予 editingteacher、manager）。一门课可以有多个连接（例如对应大学的两个班）。
+
+向导三步，对应 §8.2：
+
+1. **开始连接**：创建注册草稿，名称默认为课程名，可修改；同时在 `local_cra_lti_link` 中记下对应的课程和创建者。
+2. **在大学 Moodle 中添加工具**：显示填写清单（日文表单项，每项带复制按钮，需要改默认值的项高亮），包括 PEM 公钥和“カスタムパラメータ”（见下文“跳转目标”）。
+3. **回填**：教师粘贴大学 Moodle 中**工具编辑页的完整网址**（`…/mod/lti/coursetooledit.php?course=…&typeid=…`）和“クライアントID”。页面从网址中解析出大学 Moodle 的地址和 typeid（即 deployment ID），地址必须在 `LTI_PLATFORM_HOSTS` 中，否则拒绝。完成后实际拉取一次大学公钥，显示成功，或者显示失败原因和处理办法（例如要放行的 IP，§7.2）。
+
+完成后页面显示状态卡片：大学 Moodle 地址、client ID、deployment、最近一次检查结果、最近一次启动的时间和到达的页面、已启动过的学生人数，以及“重新检查”按钮。教师可以删除自己课程的**草稿**；已完成的连接只能由管理员在页面 B 删除。
+
+#### 跳转目标：学生进来后先到哪里
+
+LTI 1.3 中，ツールURL 固定为 `…/enrol/lti/launch.php`（必须与重定向 URI 一致）。启动后到哪里，只由 id_token 中的 `custom.id` 决定：它指向一个发布资源，发布整门课程时到 `/course/view.php`，发布某个测验时到 `/mod/quiz/view.php`。另外，mod_lti 合并自定义参数时，**工具级的值会覆盖活动级的值**。所以向导第 2 步让教师在三类选项中选一个，选择结果决定清单中“カスタムパラメータ”一行：
+
+| 选项 | 工具的“カスタムパラメータ” | 说明（页面上显示） |
+|---|---|---|
+| 课程首页（默认） | `id=<课程资源 uuid>` | 学生看到整门课程，自己选择测验。角色在课程上下文，教师从这里进入可以打开 Agent 看板。大学课程里只需一个活动。不按单个测验回传成绩 |
+| 某个测验 | `id=<该测验资源 uuid>` | 学生直接进入该测验，页面为精简布局，看不到课程中的其他内容。可以按该测验回传成绩。这个工具的所有活动都进入同一个测验 |
+| 由每个活动选择（Deep Linking） | 留空 | 大学课程中建多个活动、分别对应不同测验时使用。建活动时点 “Select content” 选择；第一次需要用自建 Moodle 的教师账号登录并绑定（§5.3） |
+
+选项按本课程的内容动态列出：课程本身，以及课程中的每个测验。还没发布为 LTI 资源的目标旁边有“用推荐设置发布”按钮，按 §8.3 的推荐值创建发布资源：LTI Advantage，学生 Automatic only，教师 Prompt for new or existing，角色 editingteacher / student，默认语言为课程语言（未设置时为站点语言），测验级资源开启 Grade synchronisation。选择存入 `local_cra_lti_link.target`，清单中的 uuid 在显示时从发布资源中查出。之后教师可以在大学 Moodle 修改工具的自定义参数来更换目标，状态卡片的“最近一次启动到达的页面”用来确认是否生效。
+
+#### 页面 B：站点管理中的“LTI 连接一览”（管理员）
+
+位置：站点管理 → 插件 → 本地插件 → “LTI connections to the university Moodle”（`local/coderunner_agent/lti_admin.php`），需要 `moodle/site:config`。列出所有课程级注册：课程、名称、大学 Moodle、client ID、deployment、状态（草稿 / 已连接 / 公钥检查失败）、最近启动、创建者、创建时间。操作：查看清单、重新检查、删除。没有记录在 `local_cra_lti_link` 中的注册（例如用 Moodle 自带页面或旧版 CLI 创建的）也列出，课程一栏显示“—”。
+
+#### 删除规则
+
+Moodle 删除 deployment 时，会把最后一次通过它启动的 LTI 用户退课（`tool_deployment_service::delete_tool_deployment`）。同一个学生通过两个连接进入同一门课时，删除其中一个就会把他退课。所以删除连接时：
+
+1. 先处理这些用户记录（`enrol_lti_users`）：同一个大学 Moodle 还有其他已完成的连接时，把记录改挂到其中一个连接的 deployment 下；没有时直接删除这些记录，不退课。学生下次启动时会重新生成记录。
+2. 再删除注册及其 deployment、resource link、context。
+3. 确认页显示受影响的用户人数，并说明选课会保留。
+
+注意：`enrol_lti_users.ltideploymentid` 只在用户**第一次**通过该发布资源启动时写入，之后从别的连接启动也不会更新（2026-12-16 在联调环境中确认）。所以“受影响的用户”是记录挂在这个连接下的用户，不一定等于状态卡片上“已启动过的用户”。
+
+草稿没有 deployment，可以直接删除。定时任务每天删除超过 30 天仍未完成的草稿（由本页面创建的草稿）。
+
+#### 数据与代码
+
+| 项目 | 内容 |
+|---|---|
+| 新表 `local_cra_lti_link` | `registrationid`（唯一）、`courseid`（CLI 创建的为空）、`target`（默认 `course`）、`createdby`、`lastcheck`、`lastcheckok`、`lastcheckmessage`、`timecreated`、`timemodified` |
+| `classes/lti/course_tool_registration.php` | 注册服务：创建草稿、填写清单、解析工具编辑页网址、完成注册、检查大学公钥、列出连接、发布资源、删除连接。CLI 和两个页面都调用它 |
+| `lti.php`、`lti_admin.php` | 页面 A、页面 B。所有写操作都是 POST 并校验 sesskey。共用的 HTML 片段在 `classes/output/lti_renderer_helper.php` |
+| `db/access.php` | 新权限 `local/coderunner_agent:managelti`（`RISK_CONFIG`） |
+| `db/tasks.php` | 定时任务：清理过期草稿 |
+| 隐私 API | 新表中的 `createdby` 是个人数据：导出时列出该用户创建的连接，删除时把 `createdby` 置 0 |
+
+#### 安全
+
+- 注册是全站对象：任何完成的注册都能启动任何已发布资源，只要知道它的 uuid。这一点与 CLI 相同。用 `LTI_PLATFORM_HOSTS` 限定大学 Moodle 的地址，页面 B 可以看到全部连接。
+- 教师只能看到和修改自己课程的连接；已完成的连接只能由管理员删除。
+- 教师填错 client ID 只影响自己的连接，可以在页面 A 重新回填。
+
+#### 第二期
+
+- 公钥指纹：记录每个连接建立时的公钥指纹，公钥轮换后列出需要更新公钥的教师。
+- 日文界面（`lang/ja`）。
+
 ## 7. 部署与网络要求
 
 ### 7.1 基本要求
@@ -398,6 +468,8 @@ Moodle 默认禁止 curl 访问 `10.0.0.0/8`、`172.16.0.0/12`、`192.168.0.0/16
 3. 学生账号：保持“自动创建”（§5.3）。**不与原有本地账号绑定**（2026-12-11 决定，§13 Q8）：已在本站有本地账号的学生，首次从大学 Moodle 进入时会得到一个新的 LTI 账号，原来的记录留在旧账号下。
 
 ### 8.2 每门课程：注册课程级工具（两步）
+
+上线后，教师在自建 Moodle 课程的“连接大学 Moodle”页面中自助完成下面三步（§6.6）。下文给出的是等价的命令行操作，用于运维和本地联调。
 
 **第 1 步：我方生成填写清单**
 
@@ -521,6 +593,7 @@ scripts/lti-course-tool.sh complete <注册号> https://<大学 Moodle> <client 
 | 4 | §6.2 身份补充（**已完成**） | 观察者、身份表、隐私 provider、测试 | 2 天 |
 | 5 | §6.3 看板与导出（**已完成**） | `api.php` 后处理、`dashboard.js`、测试 | 1–2 天 |
 | 6 | 课程级工具注册脚本 + 本地预演（**已完成**，见 §14.2） | `scripts/lti-course-tool.sh`、`cli/lti_course_tool.php` | 0.5 天 |
+| 6b | §6.6 课程级工具的注册与管理页面 | `lti.php`、`lti_admin.php`、注册服务类、`local_cra_lti_link` | 2–3 天 |
 | 7 | 把第 3–5 阶段部署到现有生产系统，暂不接 LTI；确认现有学生使用面板不受影响 | 部署记录 | 0.5 天 |
 | 8 | 大学 Moodle 测试课程试点：按 §8.2 注册，确认学号字段（`decode`）、E1–E9、E11、E12 | 测试记录 | 视教师配合情况 |
 | 9 | 真实课程试点，然后逐门推广 | — | — |
@@ -575,9 +648,10 @@ scripts/lti-course-tool.sh complete <注册号> https://<大学 Moodle> <client 
 | 成绩回传令牌（RSA 公钥） | 通过 | 用新注册向 Platform `/mod/lti/token.php` 申请 AGS 令牌成功；Platform 用粘贴的 RSA 公钥验证了客户端断言 |
 | Deep Linking 响应（RSA 公钥） | 通过 | 自建端用私钥签名的 `LtiDeepLinkingResponse`，Platform 按 `contentitem_return.php` 的方式验证通过，取得 `custom.id`；篡改内容后被拒绝（Signature verification failed） |
 | 脚本异常处理 | 通过 | 重复的 client ID、非数字 deployment ID、不含协议的平台地址都被拒绝；Platform 地址被 `curlsecurityblockedhosts` 拦截时提示要放行的 IP，并返回非 0 |
+| 注册页面（2026-12-16） | 通过 | 教师 `ltidev_toolteacher` 在课程 `test` 的页面 A 新建连接，选择“测验”为跳转目标；`t.tanaka` 在 Platform 浏览器中按清单添加课程级工具（RSA key、自定义参数 `id=<测验 uuid>` 等），把编辑页网址和 client ID 回填后连接完成，公钥检查通过。学生 `s.suzuki` 从使用该工具的活动启动，直接到达 `/mod/quiz/view.php?id=2`，状态卡片显示最近启动。删除：把一个用户记录挂到该连接后删除，记录改挂到同一 Platform 的另一个 deployment，选课保留；草稿可直接删除；清理草稿的定时任务可执行。页面 B 的表格、清单和删除影响在命令行中渲染检查，未在浏览器中打开 |
 | 联调环境自动注册（2026-12-16） | 通过 | `scripts/lti-dev.sh seed` 自动完成三步，重复执行时更新同一个课程级工具，client ID 不变。学生从该工具的活动启动，在浏览器中直接到达测验；resource link 记在新注册的 deployment 下，账号不变 |
 
-未在浏览器中做的：教师在 Platform 页面上手动填写表单、在浏览器中走完课程级工具的 Deep Linking。表单的保存逻辑和 Deep Linking 签名验证已分别验证；Deep Linking 的浏览器流程与第 1 阶段相同。
+未在浏览器中做的：在浏览器中走完课程级工具的 Deep Linking。Deep Linking 签名验证已单独验证；Deep Linking 的浏览器流程与第 1 阶段相同。
 
 ### 14.3 待后续验证
 

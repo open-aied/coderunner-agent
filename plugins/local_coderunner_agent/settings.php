@@ -39,6 +39,14 @@ if ($hassiteconfig) {
     ));
     $ADMIN->add('localplugins', $settings);
 
+    // Every course-level LTI connection on this site (docs/lti-1.3-integration.md §6.6).
+    $ADMIN->add('localplugins', new admin_externalpage(
+        'local_coderunner_agent_lti',
+        get_string('lti_admin_pagetitle', 'local_coderunner_agent'),
+        new moodle_url('/local/coderunner_agent/lti_admin.php'),
+        'moodle/site:config'
+    ));
+
     $ADMIN->add('reports', new admin_externalpage(
         'local_coderunner_agent_dashboard',
         get_string('dashboard', 'local_coderunner_agent'),
