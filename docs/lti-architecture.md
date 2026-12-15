@@ -19,7 +19,7 @@
 |---|---|
 | [图 1](#图-1本地联调环境的部署) | 本地联调环境的部署：容器、端口、网络 |
 | [图 2](#图-2生产目标部署) | 生产目标部署 |
-| [图 3](#图-3一次性注册) | 一次性注册：课程级工具（正式采用）、动态注册（备选） |
+| [图 3](#图-3一次性注册) | 一次性注册：课程级工具 |
 | [图 4](#图-4学生启动核心流程) | 学生启动（核心流程） |
 | [图 5](#图-5教师选择内容deep-linking) | 教师选择内容（Deep Linking） |
 | [图 6](#图-6密钥与信任关系) | 密钥与信任关系 |
@@ -36,7 +36,7 @@
 | **Agent API** | FastAPI 后端，负责调用 LLM 并记录交互。只接受自建 Moodle 带共享密钥的请求 | `http://cra-agent:8001`（Docker 网络）；宿主机 `127.0.0.1:8001` 仅供调试 |
 | **id_token** | 大学 Moodle 用私钥签名的 JWT，携带用户身份和上下文，每次启动都会发送一次 | — |
 | **JWKS** | 一方公开的公钥集合，供另一方验证签名 | — |
-| **iss / client_id / deployment_id** | 平台标识、平台分配给工具的编号、平台上的部署编号，三者共同确定“哪个平台的哪次安装” | `http://localhost:8080` / 注册时分配 / `1` |
+| **iss / client_id / deployment_id** | 平台标识、平台分配给工具的编号、平台上的部署编号，三者共同确定“哪个平台的哪次安装” | `http://localhost:8080` / 课程级工具保存时生成 / 课程级工具的 typeid |
 
 ## 图 1：本地联调环境的部署
 
@@ -57,7 +57,7 @@ flowchart LR
 
     B -- "http://localhost:8080<br/>登录大学 Moodle、点活动" --> P
     B -- "http://localhost<br/>LTI 登录 / 启动 / 作答" --> T
-    T <-- "localhost:80 ⇄ localhost:8080<br/>服务器之间：JWKS、注册、令牌" --> P
+    T -- "localhost:80 → localhost:8080<br/>服务器之间：大学公钥（JWKS）、令牌" --> P
     T --> DB
     P --> DB
     T -- "http://cra-jobe 运行代码" --> J
@@ -124,11 +124,9 @@ flowchart LR
 
 ## 图 3：一次性注册
 
-每门课程做一次，之后的启动都依赖这次交换得到的信息。
+每门课程做一次，之后的启动都依赖这次交换得到的信息。不需要大学站点管理员。
 
-### 正式采用：课程级工具（不需要大学站点管理员）
-
-大学 Moodle 的课程教师有 `mod/lti:addcoursetool` 权限，可以在自己的课程中添加 LTI 1.3 工具，不需要站点管理员审批。课程级工具不能动态注册，client ID 要在保存后才生成，所以分两步。我方的操作用 `scripts/lti-course-tool.sh` 完成（规格 §8）。
+大学 Moodle 的课程教师有 `mod/lti:addcoursetool` 权限，可以在自己的课程中添加 LTI 1.3 工具，不需要站点管理员审批。课程级工具的 client ID 要在保存后才生成，所以分两步。本地联调中由 `scripts/lti-dev.sh seed` 自动走完这几步。我方的操作用 `scripts/lti-course-tool.sh` 完成（规格 §8）。
 
 ```mermaid
 sequenceDiagram
@@ -155,33 +153,6 @@ sequenceDiagram
 
 大学 Moodle 从不访问我方：它用教师粘贴的 RSA 公钥验证我方签名（Deep Linking 响应、成绩回传的令牌请求）。同一个学生从不同课程进入，对应的仍是同一个自建账号，因为账号绑定按 `(iss, sub)` 区分，与 client ID 无关。
 
-### 备选：站点级工具（动态注册，需要大学站点管理员）
-
-第 1 阶段联调使用的方式。只有大学站点管理员能操作，本项目不采用，保留作对照。
-
-```mermaid
-sequenceDiagram
-    autonumber
-    box rgb(219,234,254) 🟦 大学侧
-    actor Admin as 大学 Moodle 管理员
-    participant P as 大学官方 Moodle<br/>Platform（mod_lti）
-    end
-    box rgb(220,252,231) 🟩 我方
-    participant T as 自建 Moodle<br/>Tool（enrol_lti）
-    end
-
-    Note over T: 事先由自建 Moodle 管理员或 seed 脚本<br/>创建注册草稿，得到一次性 token
-    Admin->>P: 在“管理工具”页粘贴<br/>http://localhost/enrol/lti/register.php?token=…
-    P->>Admin: 打开自建 Moodle 的注册页<br/>（附带 openid_configuration 和 registration_token）
-    Admin->>T: GET /enrol/lti/register.php?token=…&openid_configuration=…
-    T->>P: GET /mod/lti/openid-configuration.php<br/>取得 issuer、授权端点、令牌端点、JWKS、注册端点
-    T->>P: POST /mod/lti/openid-registration.php<br/>（Bearer registration_token）<br/>提交登录发起地址、启动地址、Deep Linking 地址、自建 Moodle 的 JWKS
-    P-->>T: 返回 client_id、deployment_id
-    T->>T: 保存：iss、client_id、大学 Moodle 的 JWKS、授权端点、令牌端点<br/>草稿 → 已完成
-    T-->>Admin: postMessage 'org.imsglobal.lti.close'，关闭注册窗口
-    Admin->>P: 点击 Activate，并修改两项设置<br/>（启动方式改为新窗口；在活动选择器中显示）
-```
-
 注册完成后，两边各自记住了什么：
 
 | 🟦 大学官方 Moodle 记住的（`lti_types` / `lti_types_config`） | 🟩 自建 Moodle 记住的（`enrol_lti_app_registration` / `enrol_lti_deployment`） |
@@ -189,9 +160,9 @@ sequenceDiagram
 | 自建 Moodle 的登录发起地址 `…/enrol/lti/login.php?id=…` | `iss` = `http://localhost:8080` |
 | 启动地址 `…/enrol/lti/launch.php` | `client_id` |
 | Deep Linking 地址 `…/enrol/lti/launch_deeplink.php` | 大学 Moodle 授权端点 `/mod/lti/auth.php` |
-| 自建 Moodle 的公钥：课程级工具是粘贴的 RSA 公钥；动态注册是 JWKS 地址 `…/enrol/lti/jwks.php` | 大学 Moodle 的 JWKS `/mod/lti/certs.php` |
-| 共享姓名和邮箱：Always（课程级工具由教师选择；动态注册自动写入） | 大学 Moodle 令牌端点 `/mod/lti/token.php` |
-| 成绩服务、名单服务（课程级工具由教师选择；动态注册自动写入） | `deployment_id` = 工具的 typeid |
+| 自建 Moodle 的公钥：教师粘贴的 RSA 公钥 | 大学 Moodle 的 JWKS `/mod/lti/certs.php` |
+| 共享姓名和邮箱：常に（Always，教师在工具中选择） | 大学 Moodle 令牌端点 `/mod/lti/token.php` |
+| 成绩服务、名单服务（教师在工具中选择） | `deployment_id` = 工具的 typeid |
 
 ## 图 4：学生启动（核心流程）
 
@@ -251,7 +222,7 @@ sequenceDiagram
     Note over T: 用自建 Moodle 私钥签名 LtiDeepLinkingResponse<br/>（内容项：启动地址 + custom.id + 成绩项）
     T-->>Te: 自动提交表单
     Te->>P: POST /mod/lti/contentitem_return.php（JWT）
-    Note over P: 用自建 Moodle 公钥验证签名<br/>课程级工具：注册时粘贴的 RSA 公钥（不访问自建 Moodle）<br/>动态注册：GET /enrol/lti/jwks.php
+    Note over P: 用自建 Moodle 公钥验证签名<br/>（注册时粘贴的 RSA 公钥，不访问自建 Moodle）
     P-->>Te: 关闭弹窗，自动填好活动名和 custom 参数 id=（资源 uuid）
 ```
 
@@ -261,7 +232,7 @@ sequenceDiagram
 flowchart LR
     subgraph TL["🟩 自建 Moodle（Tool）"]
         TK["自建 Moodle 私钥<br/>config_plugins: enrol_lti / lti_13_privatekey"]
-        TJ["自建 Moodle 公钥<br/>课程级工具：粘贴到大学端（RSA key）<br/>动态注册：/enrol/lti/jwks.php"]
+        TJ["自建 Moodle 公钥<br/>粘贴到大学端的课程级工具（RSA key）"]
     end
     subgraph PL["🟦 大学官方 Moodle（Platform）"]
         PK["大学 Moodle 私钥"]
@@ -281,7 +252,7 @@ flowchart LR
     style TL fill:#f0fdf4,stroke:#16a34a
 ```
 
-- 双方都**不交换私钥**，也没有共享密码。信任来自注册时登记的公钥（自建端登记大学的 JWKS 地址；大学端登记自建端的 RSA 公钥，动态注册时是 JWKS 地址）：
+- 双方都**不交换私钥**，也没有共享密码。信任来自注册时登记的公钥（自建端登记大学的 JWKS 地址；大学端的课程级工具登记自建端的 RSA 公钥）：
   - 自建 Moodle 只接受用大学 Moodle 公钥能验证的 id_token。
   - 大学 Moodle 只接受用自建 Moodle 公钥能验证的响应和令牌请求。
 - id_token 有效期为 60 秒，并且有 nonce，不能重放。state Cookie 把一次启动绑定到发起它的那个浏览器。
@@ -389,7 +360,7 @@ sequenceDiagram
 
     Cron->>T: sync_grades / sync_members
     T->>P: POST /mod/lti/token.php<br/>grant_type=client_credentials<br/>client_assertion = 用自建 Moodle 私钥签名的 JWT
-    Note over P: 用自建 Moodle 公钥验证断言<br/>（课程级工具：粘贴的 RSA 公钥；动态注册：GET /enrol/lti/jwks.php）
+    Note over P: 用自建 Moodle 公钥验证断言<br/>（课程级工具中粘贴的 RSA 公钥）
     P-->>T: access_token（带 scope）
     T--)P: AGS：POST …/lineitems/{id}/lineitem/scores（把成绩写进大学 Moodle 成绩簿）
     T--)P: NRPS：GET …/bindings/{id}/memberships（从大学 Moodle 取课程名单）
@@ -402,14 +373,11 @@ sequenceDiagram
 | `localhost:8080/mod/lti/view.php`、`launch.php` | 🟦 大学 Moodle（模拟） | 浏览器 | 学生点活动，发起启动 |
 | `localhost:8080/mod/lti/auth.php` | 🟦 大学 Moodle（模拟） | 浏览器（由自建 Moodle 重定向） | OIDC 授权，签发 id_token |
 | `localhost:8080/mod/lti/certs.php` | 🟦 大学 Moodle（模拟） | 自建 Moodle 服务器 | 大学 Moodle 公钥 |
-| `localhost:8080/mod/lti/token.php` | 🟦 大学 Moodle（模拟） | 自建 Moodle 服务器 | 服务访问令牌（课程级和站点级注册都已验证） |
-| `localhost:8080/mod/lti/openid-configuration.php`、`openid-registration.php` | 🟦 大学 Moodle（模拟） | 自建 Moodle 服务器 | 动态注册 |
+| `localhost:8080/mod/lti/token.php` | 🟦 大学 Moodle（模拟） | 自建 Moodle 服务器 | 服务访问令牌（已验证） |
 | `localhost:8080/mod/lti/contentitem_return.php` | 🟦 大学 Moodle（模拟） | 浏览器（iframe） | Deep Linking 返回 |
-| `localhost/enrol/lti/register.php` | 🟩 自建 Moodle | 浏览器（管理员） | 动态注册入口 |
 | `localhost/enrol/lti/login.php` | 🟩 自建 Moodle | 浏览器 | OIDC 登录发起 |
 | `localhost/enrol/lti/launch.php` | 🟩 自建 Moodle | 浏览器 | 接收 id_token，登录并跳转 |
 | `localhost/enrol/lti/launch_deeplink.php` | 🟩 自建 Moodle | 浏览器（iframe） | Deep Linking 选择页 |
-| `localhost/enrol/lti/jwks.php` | 🟩 自建 Moodle | 大学 Moodle 服务器 | 自建 Moodle 公钥 |
 | `localhost/local/coderunner_agent/api.php` | 🟩 自建 Moodle | 浏览器 | 面板和看板访问 Agent API 的唯一入口 |
 | `cra-agent:8001/api/v1/…` | 🟩 Agent API | 自建 Moodle 服务器（`X-CRA-Token`） | 反馈、评分、统计、导出 |
 | `http://cra-jobe` | 🟩 Jobe | 自建 Moodle 服务器（仅 Docker 网络） | 运行学生代码 |

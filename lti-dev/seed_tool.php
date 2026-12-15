@@ -9,7 +9,9 @@
 //   2. Let curl reach the platform on localhost:<platform port>.
 //   3. Create a tool-side teacher account (needed to bind the platform teacher for Deep Linking).
 //   4. Publish the course and one quiz as LTI Advantage resources.
-//   5. Create a draft platform registration and print its dynamic registration URL.
+//   5. Create the draft course-level registration (the "prepare" step of spec §8.2) and print a
+//      machine-readable line with its id and login URL. scripts/lti-dev.sh then adds the course tool
+//      on the platform and runs the "complete" step.
 
 define('CLI_SCRIPT', true);
 require('/var/www/html/moodle/config.php');
@@ -25,7 +27,7 @@ use enrol_lti\local\ltiadvantage\repository\application_registration_repository;
     'course' => 'test',
     'cmid' => 0,
     'platform-port' => 8080,
-    'registration-name' => 'LTI dev platform (localhost:8080)',
+    'registration-name' => 'CodeRunner Agent (PROG101)',
 ]);
 
 global $DB;
@@ -115,7 +117,7 @@ foreach ($targets as $target) {
     cli_writeln("  resource '{$target['name']}': custom parameter  id={$existing->uuid}");
 }
 
-// ── 5. Platform registration ─────────────────────────────────────────────────
+// ── 5. Course-level registration draft ───────────────────────────────────────
 $repo = new application_registration_repository();
 $registration = null;
 foreach ($repo->find_all() as $candidate) {
@@ -129,13 +131,9 @@ if (!$registration) {
     $registration = $repo->save(application_registration::create_draft($options['registration-name'], $uniqueid));
     cli_writeln("created draft registration '{$options['registration-name']}'");
 }
+cli_writeln("registration '{$registration->get_name()}' (#{$registration->get_id()}) is "
+    . ($registration->is_complete() ? 'COMPLETE' : 'a DRAFT'));
 
-if ($registration->is_complete()) {
-    cli_writeln("registration '{$registration->get_name()}' is COMPLETE"
-        . " (iss=" . $registration->get_platformid()->out(false) . ", client_id=" . $registration->get_clientid() . ")");
-} else {
-    $url = new moodle_url('/enrol/lti/register.php', ['token' => $registration->get_uniqueid()]);
-    cli_writeln("registration '{$registration->get_name()}' is a DRAFT.");
-    cli_writeln("Dynamic registration URL (paste into the platform's \"Tool URL\" box):");
-    cli_writeln('  ' . $url->out(false));
-}
+// For scripts/lti-dev.sh: registration id and the login URL the course tool needs.
+$loginurl = new moodle_url('/enrol/lti/login.php', ['id' => $registration->get_uniqueid()]);
+cli_writeln("LTIDEV_REGISTRATION {$registration->get_id()} " . $loginurl->out(false));

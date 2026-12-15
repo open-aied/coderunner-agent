@@ -4,7 +4,7 @@
 #
 #   scripts/lti-demo.sh up               start the test bed (same as scripts/lti-dev.sh up)
 #   scripts/lti-demo.sh seed             create demo users/resources (same as scripts/lti-dev.sh seed)
-#   scripts/lti-demo.sh status           containers and registration state (scripts/lti-dev.sh status)
+#   scripts/lti-demo.sh status           containers and registrations (scripts/lti-dev.sh status)
 #   scripts/lti-demo.sh down             stop the test bed (scripts/lti-dev.sh down)
 #   scripts/lti-demo.sh check            check that the test bed is ready for a demo
 #   scripts/lti-demo.sh reset            return both sides to "before the first launch"
@@ -53,15 +53,16 @@ cmd_check() {
         local toolstate
         toolstate=$(tool_php /lti-dev/demo_tool.php --action=show 2>/dev/null || true)
         if grep -qF "${PLATFORM}" <<<"${toolstate}"; then
-            echo "  ✓ platform registration found on the tool"
+            echo "  ✓ course tool registration found on the tool"
         else
-            echo "  ✗ no completed platform registration; follow lti-dev/README.md step 1"; ok=false
+            echo "  ✗ no completed registration on the tool; run scripts/lti-demo.sh seed"; ok=false
         fi
         if [ "$(platform_php -r 'define("CLI_SCRIPT",1); require "/var/www/html/moodle/config.php";
-                echo $DB->count_records_select("lti_types", "state = 1 AND clientid IS NOT NULL");')" -ge 1 ]; then
-            echo "  ✓ tool is active on the platform"
+                echo $DB->count_records_sql("SELECT COUNT(1) FROM {lti_types} t JOIN {course} c ON c.id = t.course
+                    WHERE c.shortname = ? AND t.state = 1 AND t.clientid IS NOT NULL", ["PROG101"]);')" -ge 1 ]; then
+            echo "  ✓ course tool is set up in PROG101 on the platform"
         else
-            echo "  ✗ tool is not active on the platform; follow lti-dev/README.md step 1"; ok=false
+            echo "  ✗ no course tool in PROG101 on the platform; run scripts/lti-demo.sh seed"; ok=false
         fi
     fi
     $ok && info "ready for the demo" || error "not ready; start with: scripts/lti-demo.sh up && scripts/lti-demo.sh seed"

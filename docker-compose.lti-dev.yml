@@ -6,8 +6,8 @@
 #
 # Both Moodles share one network namespace (network_mode: service:moodle), so
 # http://localhost (tool) and http://localhost:8080 (platform) mean the same
-# thing to the browser and to the server-side curl calls (JWKS, token, dynamic
-# registration). That is what lets iss / URLs match on both sides.
+# thing to the browser and to the server-side curl calls (JWKS, token). That is
+# what lets iss / URLs match on both sides.
 #
 # Use scripts/lti-dev.sh instead of calling this file directly; it prepares the
 # platform source tree and the generated test credentials. See lti-dev/README.md.

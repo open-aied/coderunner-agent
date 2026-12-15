@@ -2,7 +2,7 @@
 
 > 演示对象：本地联调环境（[lti-dev/README.md](../lti-dev/README.md)）。用 `http://localhost:8080` 上的 Moodle 扮演学校官方 Moodle。
 > 时长：约 15 分钟（不含问答）。演示中的通信过程见 [lti-architecture.md](lti-architecture.md)。
-> 辅助命令：`scripts/lti-demo.sh`。本文中的所有步骤都已在 2026-12-09 实际走过一遍。
+> 辅助命令：`scripts/lti-demo.sh`。本文中的所有步骤都已在 2026-12-09 实际走过一遍；2026-12-16 起联调环境改用课程级工具注册，学生启动已重新验证。
 
 ## 演示要传达的三件事
 
@@ -32,8 +32,8 @@ scripts/lti-demo.sh reset
 
 - 所有准备命令都通过 `scripts/lti-demo.sh` 执行。`up`、`seed`、`status`、`down` 会转交给 `scripts/lti-dev.sh`。
 - `up` 第一次运行会安装 Moodle，需要 3–5 分钟。等待期间会打印 `.`，每 30 秒打印一行容器日志。之后再运行约 15 秒。
-- `seed` 可以重复运行。它会创建演示账号和课程、发布测验，并检查注册状态。
-- `check` 全部显示 ✓ 才能开始。如果提示没有注册，按 [lti-dev/README.md](../lti-dev/README.md) 的“1. 在 Platform 上注册工具”先完成注册。注册只需要做一次，`reset` 不会删除注册。
+- `seed` 可以重复运行。它会创建演示账号和课程、发布测验，并在官方课程 `PROG101` 中注册课程级工具（与生产相同的步骤，规格 §8.2）。
+- `check` 全部显示 ✓ 才能开始。如果提示没有注册，重新运行 `seed`。`reset` 不会删除注册。
 - `reset` 把两边恢复到“还没有人启动过”的状态：
   - 删除官方课程里的外部工具活动。
   - 删除 LTI 自动创建的账号，解除教师绑定。
@@ -76,8 +76,8 @@ scripts/lti-demo.sh show
 
 **讲解**：
 
-- 第 1 节“平台注册”：官方 Moodle 管理员只需要粘贴一个注册链接（动态注册），两边就会自动交换各自的地址和公钥。
-  - `iss` 是官方 Moodle 的地址，`client_id` 是官方 Moodle 给我们分配的编号。
+- 第 1 节“平台注册”：官方课程的教师在自己的课程里添加了一个课程级工具，填入我们给的地址和 RSA 公钥；我们这边再记下官方 Moodle 生成的编号。不需要大学站点管理员。
+  - `iss` 是官方 Moodle 的地址，`client_id` 是官方 Moodle 给这个课程级工具分配的编号，`deployment_id` 是这个工具的编号（typeid）。
   - 之后每条启动消息都要用官方 Moodle 的私钥签名，我们用它公开的公钥（JWKS）验证。
 - 第 2 节“发布资源”：我们把 `test` 课程和其中的 `test quiz` 发布成了 LTI 资源，每个资源有一个 uuid。官方活动里只记录这个 uuid，用来指定要打开哪个资源。
 - 第 3–5 节目前都是“（无）”：还没有任何人从官方 Moodle 进来过。
@@ -87,8 +87,8 @@ scripts/lti-demo.sh show
 **操作（窗口 A）**：
 
 1. 打开 http://localhost:8080，用 `t.tanaka` 登录。
-2. 进入 `Programming I (simulated official course)`。打开编辑模式，选择“添加活动或资源”，再选“CodeRunner Agent Course”这个外部工具。
-   - 也可以直接打开：`http://localhost:8080/course/modedit.php?add=lti&typeid=1&course=2&section=0`
+2. 进入 `Programming I (simulated official course)`。打开编辑模式，选择“添加活动或资源”，再选 “CodeRunner Agent (PROG101)” 这个课程级外部工具。
+   - 也可以直接打开 `seed` 最后打印的添加活动链接。
 3. 点击 **Select content**，弹窗中出现的是**自建 Moodle 的页面**。
 4. 页面上只有一个选项“Use existing account”：点击 **Log in**，用 `ltidev_toolteacher` 登录，再点击 **Link this account** → **Continue**。
 5. 在 “Published content” 中勾选 `test quiz` 的 **Add to gradebook**（会自动同时勾选 Add to course），点击 **Add content**。
@@ -190,7 +190,7 @@ scripts/lti-demo.sh show
 |---|---|
 | 一键进入、自动建号、自动选课 | 成绩实际回传（E8） |
 | 姓名、邮箱自动同步；学号和官方用户名保存（§6.2） | HTTPS 与跨站 Cookie、Safari 下的表现（E10 等） |
-| 教师在官方课程中选择内容（Deep Linking） | 与学校管理员完成真实注册 |
+| 教师在官方课程中选择内容（Deep Linking） | 在大学 Moodle 的课程中完成真实注册 |
 | 面板经 Moodle 代理、Agent API 共享密钥（§6.4） | |
 | 看板和导出显示“姓名（学号）”（§6.3） | |
 | 收到成绩服务和名单服务的地址 | |

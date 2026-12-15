@@ -17,7 +17,7 @@
 /**
  * Register a course-level LTI 1.3 tool of the official Moodle with this site (enrol_lti), in two steps.
  *
- * Course tools cannot use dynamic registration and get their client ID only after the teacher saves them:
+ * A course tool gets its client ID only after the teacher saves it, so registration takes two steps:
  *   1. prepare  → draft registration + the values the teacher types into the course tool form
  *   2. complete → client ID and deployment ID from the saved course tool finish the registration
  *

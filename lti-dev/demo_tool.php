@@ -67,7 +67,7 @@ function demo_deployment_ids(string $issuer): array {
 $contextlevels = [CONTEXT_SYSTEM => '站点', CONTEXT_COURSE => '课程', CONTEXT_MODULE => '活动'];
 
 if ($options['action'] === 'show') {
-    demo_heading('1. 平台注册（动态注册写入）');
+    demo_heading('1. 平台注册（课程级工具，lti-course-tool.sh complete 写入）');
     $regs = [];
     foreach ($DB->get_records('enrol_lti_app_registration', ['platformid' => $issuer]) as $r) {
         $regs[] = [

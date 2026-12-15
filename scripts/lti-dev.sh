@@ -4,8 +4,9 @@
 # DEVELOPMENT ONLY. See lti-dev/README.md.
 #
 #   scripts/lti-dev.sh up      start the platform (recreates cra-moodle to publish port 8080)
-#   scripts/lti-dev.sh seed    create test users/course on the platform, publish resources on the tool
-#   scripts/lti-dev.sh status  show containers and the tool's registration state
+#   scripts/lti-dev.sh seed    create test users/course on the platform, publish resources on the tool,
+#                              and register the tool as a course-level tool of PROG101 (spec §8.2)
+#   scripts/lti-dev.sh status  show containers, the tool's registrations and published resources
 #   scripts/lti-dev.sh down    stop the platform and restore cra-moodle to the normal compose file
 #   scripts/lti-dev.sh purge   down + delete the platform database, data volume and config.php
 set -euo pipefail
@@ -21,6 +22,7 @@ STATE_DIR=".lti-dev"
 CREDS="${STATE_DIR}/credentials.env"
 PLATFORM_SRC="${STATE_DIR}/platform-src"
 COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.lti-dev.yml)
+REG_NAME="CodeRunner Agent (PROG101)"
 
 env_value() {  # env_value NAME DEFAULT — read a value from .env without sourcing it
     local v
@@ -114,24 +116,39 @@ cmd_up() {
 
 cmd_seed() {
     ensure_credentials
-    local pport="${LTI_DEV_PLATFORM_PORT:-8080}"
+    local pport="${LTI_DEV_PLATFORM_PORT:-8080}" out regid loginurl key clientid typeid courseid
     info "seeding platform (simulated official Moodle)..."
     docker exec -u www-data \
         -e LTI_DEV_PLATFORM_TEACHER_PASSWORD -e LTI_DEV_PLATFORM_STUDENT_PASSWORD \
         cra-lti-platform php /lti-dev/seed_platform.php --tool-port=80
     info "seeding tool (CodeRunner Agent Moodle)..."
-    docker exec -u www-data -e LTI_DEV_TOOL_TEACHER_PASSWORD \
-        cra-moodle php /lti-dev/seed_tool.php --platform-port="${pport}" "$@"
+    out=$(docker exec -u www-data -e LTI_DEV_TOOL_TEACHER_PASSWORD \
+        cra-moodle php /lti-dev/seed_tool.php --platform-port="${pport}" --registration-name="${REG_NAME}" "$@")
+    grep -v '^LTIDEV_' <<<"${out}" || true
+    read -r _ regid loginurl <<<"$(grep '^LTIDEV_REGISTRATION ' <<<"${out}")"
+    [ -n "${loginurl:-}" ] || error "seed_tool.php did not report the registration"
+
+    # The same steps as production (spec §8.2): prepare (above), the teacher adds the course tool, complete.
+    info "adding the course-level tool to PROG101 on the platform (as teacher t.tanaka)..."
+    key=$(scripts/lti-course-tool.sh publickey)
+    out=$(docker exec -u www-data -e LTI_DEV_TOOL_PUBLIC_KEY="${key}" cra-lti-platform \
+        php /lti-dev/seed_course_tool.php --name="${REG_NAME}" --tool=http://localhost --loginurl="${loginurl}")
+    grep -v '^LTIDEV_' <<<"${out}" || true
+    read -r _ clientid typeid courseid <<<"$(grep '^LTIDEV_COURSE_TOOL ' <<<"${out}")"
+    [ -n "${courseid:-}" ] || error "seed_course_tool.php did not report the course tool"
+
+    info "completing registration #${regid} on the tool..."
+    scripts/lti-course-tool.sh complete "${regid}" "http://localhost:${pport}" "${clientid}" "${typeid}"
     echo
+    info "add an activity: http://localhost:${pport}/course/modedit.php?add=lti&typeid=${typeid}&course=${courseid}&section=0"
     info "test accounts are in ${CREDS} (platform: admin, t.tanaka, s.suzuki; tool: ltidev_toolteacher)"
 }
 
 cmd_status() {
     docker ps --filter name=cra- --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
-    if grep -qx cra-lti-platform <<<"$(docker ps --format '{{.Names}}')"; then
-        ensure_credentials
-        docker exec -u www-data -e LTI_DEV_TOOL_TEACHER_PASSWORD cra-moodle php /lti-dev/seed_tool.php \
-            --platform-port="${LTI_DEV_PLATFORM_PORT:-8080}" | tail -4
+    if grep -qx cra-moodle <<<"$(docker ps --format '{{.Names}}')"; then
+        echo
+        scripts/lti-course-tool.sh list
     fi
 }
 
@@ -151,7 +168,8 @@ cmd_purge() {
     docker exec cra-db mysql -uroot -p"${rootpw}" -e "DROP DATABASE IF EXISTS moodle_lti_platform" 2>/dev/null || true
     docker volume rm "$(basename "${PWD}")_lti_platform_data" 2>/dev/null || true
     rm -f "${PLATFORM_SRC}/config.php"
-    warn "tool-side changes (auth_lti/enrol_lti enabled, published resources, registration, LTI users) are kept."
+    warn "tool-side changes (auth_lti/enrol_lti enabled, published resources, registration, LTI users) are kept;"
+    warn "the next seed adds a new course tool on the platform and updates the registration to its client ID."
 }
 
 case "${1:-}" in

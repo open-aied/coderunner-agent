@@ -13,8 +13,8 @@ $CFG->noemailever = true;
  * Let Moodle's curl reach the other Moodle on localhost.
  *
  * By default Moodle blocks localhost / 127.0.0.0/8 / ::1 and only allows ports 80 and 443.
- * In the dev test bed both Moodles live on localhost, so the server-side LTI calls
- * (JWKS, token, dynamic registration) would be rejected with "The URL is blocked".
+ * In the dev test bed both Moodles live on localhost, so the tool's server-side LTI calls to the
+ * platform (JWKS, token) would be rejected with "The URL is blocked".
  * Production must NOT do this; see docs/lti-1.3-integration.md §7.2.
  *
  * @param int[] $ports extra ports to allow
