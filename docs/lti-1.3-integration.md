@@ -13,7 +13,7 @@
    - P1 身份补充：保存学号和官方用户名。`auth_lti` 不保存这两个字段。
    - P1 教师看板与导出显示姓名、学号，不再只显示自建 Moodle 的内部 user id。
    - P1 Agent API 加固：学校全体学生都能访问后，当前“浏览器直连、`user_id` 由前端填写”的方式不再可接受。
-4. **学生启动使用“新窗口”**，不嵌入 iframe。iframe 依赖第三方 Cookie，Safari 无法可靠使用（见 §7.3）。Tool 不允许被嵌入。
+4. **学生启动使用“新窗口”**，不嵌入 iframe。iframe 依赖第三方 Cookie，Safari 无法可靠使用（见 §7.3）。其他站点不能嵌入 Tool（§6.1）。
 5. 第 1 阶段的本地联调已跑通 E1（学生首次启动）、E2（再次启动与资料同步），记录见 §14。
 6. **接入方式：每门课程由教师添加“课程级工具”，公钥类型选 RSA key**（§8）。大学站点管理员不需要更改任何设置：LTI 1.3、共享姓名和邮箱都能在课程级工具中设置。学生总是进入自建 Moodle 的对应课程首页：工具的“カスタムパラメータ”固定为该课程的 `id=<uuid>`（§6.6），不支持直接进入某个测验，也不使用 Deep Linking。使用 RSA 公钥后，大学 Moodle 不需要从服务器端访问我方。教师在自建 Moodle 课程的“连接大学 Moodle”页面自助完成注册（§6.6）；运维和本地联调也可以用 `scripts/lti-course-tool.sh`。
 
@@ -209,10 +209,10 @@ sequenceDiagram
 | 新增环境变量 | `.env.example` 的 PRODUCTION 块新增 `LTI_ENABLED`（默认 `false`）和 `LTI_PLATFORM_HOSTS`（官方 Moodle，逗号分隔；写主机名时默认 `https://`，也可以写完整 origin）。`docker-compose.yml` 把两者传给 `moodle` 容器 |
 | 启用插件 | `moodle/entrypoint.sh` 的 `configure_lti()`：用 `admin/cli/cfg.php` 在 `auth` 和 `enrol_plugins_enabled` 中**追加** `lti`，不覆盖已有值，已存在时不重复添加 |
 | Cookie | wwwroot 为 HTTPS 或 `MOODLE_SSL_PROXY=true` 时，用 `cfg.php` 设置 `cookiesecure=1`。`auth_lti` 只有在 `is_moodle_cookie_secure()` 为真时才会把会话 Cookie 设置为 `SameSite=None; Secure`。<br/>（原计划写进 `config.php` 的注入块；改用 `cfg.php`，因为注入块只在首次部署时写入，已有站点拿不到。）wwwroot 不是 HTTPS 时只打印警告 |
-| 不允许被嵌入 | 学生在新窗口中启动，Tool 不需要被嵌入，保持 Moodle 默认的 `allowframembedding=0`（`X-Frame-Options: sameorigin`）。早期设计为 Deep Linking 开启嵌入并用 CSP `frame-ancestors` 限制嵌入方，2026-12-19 随 Deep Linking 一起移除 |
+| 启动后直接跳转，且不被嵌入 | 设置 `allowframembedding=1`：`enrol/lti/launch.php` 只在这一项开启时才跳转到课程，否则停在 “To access the tool, please follow the link below” 中转页，学生还要再点一次 “Open tool”（2026-12-19 在联调环境中复现）。开启后 Moodle 不再发送 `X-Frame-Options: sameorigin`，所以 entrypoint 生成 `conf-enabled/zz-lti-frame-ancestors.conf`，由容器内 Apache 发送 `Content-Security-Policy: frame-ancestors 'self'`，效果与 Moodle 默认相同：其他站点（包括大学 Moodle）都不能嵌入。学生在新窗口中启动，不需要被嵌入。（早期为 Deep Linking 弹窗允许大学 Moodle 嵌入，2026-12-19 随 Deep Linking 移除。） |
 | 允许的大学 Moodle | entrypoint 把 `LTI_PLATFORM_HOSTS` 写入插件配置 `lti_platform_origins`，注册页面只接受这些地址（§6.6）。为空时打印警告 |
 | 出站白名单 | 解析 `LTI_PLATFORM_HOSTS` 中的主机，若是私有地址，打印需要从 `curlsecurityblockedhosts` 中移除的单个 IP（§7.2）。**只提示，不自动修改**，避免误开放 SSRF 防护 |
-| 关闭时 | `LTI_ENABLED=false` 时不修改任何设置（管理员可能手动配置过） |
+| 关闭时 | `LTI_ENABLED=false` 时不修改任何设置（管理员可能手动配置过），只删除上面的 CSP 配置文件 |
 | 文档 | README 的 Deployment 一节增加 “Connecting to a school Moodle (LTI 1.3)” |
 
 `configure_lti()` 每次容器启动都会执行，可以重复执行（幂等）。验证记录见 §14.1。
@@ -594,7 +594,7 @@ scripts/lti-course-tool.sh complete <注册号> https://<大学 Moodle> <client 
 | Q3 | 学号存放在官方 `idnumber` 还是 `username` | **待试点实测**：第一次启动后用 `scripts/lti-demo.sh decode` 查看 `lis.person_sourcedid` 和 `ext.user_username` |
 | Q4 | 双方网络是否双向可达，官方服务器是不是内网 IP | **双向可达，都在校园网内**。课程级工具使用 RSA 公钥，只需要我方访问大学；我方按 §7.2 放行大学服务器的单个 IP |
 | Q5 | 是否需要成绩回传 | 未定（2026-12-11）。2026-12-19 决定不做（§9） |
-| Q6 | 是否一定要 iframe 嵌入 | 新窗口。两边在同一注册域下（same-site），即使嵌入也不受第三方 Cookie 限制；但 2026-12-19 移除 Deep Linking 后 Tool 不再允许被嵌入 |
+| Q6 | 是否一定要 iframe 嵌入 | 新窗口。两边在同一注册域下（same-site），即使嵌入也不受第三方 Cookie 限制；但 2026-12-19 移除 Deep Linking 后，其他站点都不能嵌入 Tool（§6.1） |
 | Q7 | 研究数据是否需要征得学生同意 | 未确认。不影响技术接入，但学生首次通过 LTI 进入前应确定 |
 | Q8 | 原有本地账号是否与 LTI 账号合并 | **暂不合并**。学生首次进入时自动新建 LTI 账号（§8.1 第 3 步） |
 | — | 证书 | 两边都是公共 CA 签发的 HTTPS 证书，无需额外配置 |
@@ -636,6 +636,7 @@ scripts/lti-course-tool.sh complete <注册号> https://<大学 Moodle> <client 
 | 注册页面（2026-12-16） | 通过 | 教师 `ltidev_toolteacher` 在课程 `test` 的页面 A 新建连接，选择“测验”为跳转目标；`t.tanaka` 在 Platform 浏览器中按清单添加课程级工具（RSA key、自定义参数 `id=<测验 uuid>` 等），把编辑页网址和 client ID 回填后连接完成，公钥检查通过。学生 `s.suzuki` 从使用该工具的活动启动，直接到达 `/mod/quiz/view.php?id=2`，状态卡片显示最近启动。删除：把一个用户记录挂到该连接后删除，记录改挂到同一 Platform 的另一个 deployment，选课保留；草稿可直接删除；清理草稿的定时任务可执行。页面 B 的表格、清单和删除影响在命令行中渲染检查，未在浏览器中打开 |
 | 联调环境自动注册（2026-12-16） | 通过 | `scripts/lti-dev.sh seed` 自动完成三步，重复执行时更新同一个课程级工具，client ID 不变。学生从该工具的活动启动，在浏览器中直接到达测验；resource link 记在新注册的 deployment 下，账号不变 |
 | 只保留课程首页（2026-12-19） | 通过 | `seed` 把课程级工具的“カスタムパラメータ”设为课程资源的 `id=<uuid>`。在 Platform 手动添加活动（当时工具还开启 AGS，活动勾选了 Accept grades from the tool、成绩类型 Point；不用 Select content），用脚本模拟学生 `s.suzuki` 的浏览器走完 OIDC 流程：到达 `/course/view.php?id=2`，新建的 LTI 账号已选课，`student` 角色在课程上下文，`idnumber = S2026001`；resource link 收到 AGS lineitem（`…/lineitems/10/lineitem`；之后决定不使用 AGS，§9）。之后用 `lti-demo.sh reset` 恢复 |
+| 启动后直接跳转（2026-12-19） | 通过 | 关闭 `allowframembedding` 后，学生启动停在 `launch.php` 的 “follow the link below” 中转页。按 §6.1 改为开启并由 Apache 发送 `frame-ancestors 'self'` 后，`launch.php` 直接 303 到 `/course/view.php?id=2`；页面响应头只有 `Content-Security-Policy: frame-ancestors 'self'`，没有 `X-Frame-Options` |
 
 
 ### 14.3 待后续验证

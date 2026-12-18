@@ -117,7 +117,7 @@ flowchart LR
 | 大学官方 Moodle | 本地容器 `cra-lti-platform`（:8080）模拟 | 学校真正的 Moodle 4.5。由课程教师在课程中添加课程级工具（图 3），不需要站点管理员 |
 | 协议 | HTTP，两个站点同属一个站点（same-site） | HTTPS（公共 CA 证书）。两边在同一注册域下，也是 same-site |
 | 服务器之间互访 | 共享网络命名空间，走 localhost | 走校园网，只有自建 Moodle 访问大学 Moodle；自建端的 `curlsecurityblockedhosts` 只放行大学 Moodle 的单个 IP。课程级工具使用 RSA 公钥，大学 Moodle 不访问自建端 |
-| 被嵌入 | 不允许（Moodle 默认的 `X-Frame-Options: sameorigin`），学生在新窗口中启动 | 同左 |
+| 被嵌入 | 不允许：`allowframembedding=1`（启动后直接跳转需要），Apache 发送 `frame-ancestors 'self'`。学生在新窗口中启动 | 同左 |
 | Agent API | 只能通过 Moodle 访问；宿主机端口只绑定 `127.0.0.1:8001`，供调试 | 只能通过 Moodle 访问，不发布到公网（规格 §6.4） |
 
 ## 图 3：一次性注册

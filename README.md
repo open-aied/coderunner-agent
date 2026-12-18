@@ -101,7 +101,10 @@ LTI_PLATFORM_HOSTS=lms.your-school.example
 Then run `./setup.sh --prod` (or restart the `moodle` container). On every start the
 container enables the LTI authentication and enrolment plugins, forces secure cookies
 (`SameSite=None` needs HTTPS), and records which official Moodle may be registered.
-Students launch in a new window, so the site is never embedded in an iframe. Check the
+It also turns on `allowframembedding` (without it Moodle stops each launch on a "follow the
+link below" page instead of opening the course) and sends
+`Content-Security-Policy: frame-ancestors 'self'`, so other sites still cannot embed it;
+students launch in a new window. Check the
 log for `[moodle] LTI enabled`:
 
 ```bash
