@@ -17,7 +17,7 @@
 - 两个站点的主机名都是 `localhost`，Cookie 会互相可见，所以 Platform 的会话 Cookie 名改为 `MoodleSessionplt`。
 - Platform 使用单独的代码目录（`.lti-dev/platform-src`，从 `moodle-src` 浅克隆）、单独的数据库（`moodle_lti_platform`）和单独的数据卷，不会写入 Tool 的数据。
 - 两边都放开了 Moodle 对 localhost 的 curl 拦截，Tool 还额外允许访问 8080 端口。**生产环境不能这样做**（规格 §7.2）。
-- 两个站点都是 HTTP，并且属于同一站点（same-site）。新窗口启动可以完整跑通，但 `SameSite=None; Secure` 和 iframe 相关的行为要到 HTTPS 预发布环境再验证。
+- 两个站点都是 HTTP，并且属于同一站点（same-site）。新窗口启动可以完整跑通，但 `SameSite=None; Secure` 的行为要到 HTTPS 预发布环境再验证。
 
 ## 用法
 
@@ -38,16 +38,16 @@ scripts/lti-dev.sh seed
 - **Platform**：创建课程 `PROG101`，教师 `t.tanaka`（学号 `T0001`），学生 `s.suzuki`（学号 `S2026001`）。
 - **Tool**：
   - 启用 `auth_lti` 和 `enrol_lti`。
-  - 创建教师 `ltidev_toolteacher`，并加入 `test` 课程。
-  - 把 `test` 课程和其中第一个测验发布为 LTI Advantage 资源。
+  - 创建教师 `ltidev_toolteacher`，并加入 `test` 课程（用来试用教师自助注册页面）。
+  - 把 `test` 课程发布为 LTI Advantage 资源。
 - **课程级工具注册**（与生产相同的三步，规格 §8.2）：
   1. Tool：创建注册草稿 `CodeRunner Agent (PROG101)`（相当于 `scripts/lti-course-tool.sh prepare`）。
-  2. Platform：以教师 `t.tanaka` 的身份在 `PROG101` 中添加课程级工具，各项按教师填写清单设置（LTI 1.3、RSA 公钥、新窗口、Deep Linking、共享姓名和邮箱“常に”、成绩同步）。
+  2. Platform：以教师 `t.tanaka` 的身份在 `PROG101` 中添加课程级工具，各项按教师填写清单设置（LTI 1.3、RSA 公钥、新窗口、自定义参数 `id=<课程 uuid>`、共享姓名和邮箱“常に”；不开启成绩和名单服务）。
   3. Tool：用该工具的 client ID 和 typeid 执行 `scripts/lti-course-tool.sh complete`，并检查能否取得 Platform 公钥。
 
   重复执行时更新同一个课程级工具，client ID 不变。最后打印在 `PROG101` 中添加活动的直接链接。
 
-可以用 `--course=<shortname> --cmid=<id>` 指定其他课程或测验。
+可以用 `--course=<shortname>` 指定其他课程。
 
 所有测试账号的密码都是随机生成的，保存在 `.lti-dev/credentials.env`（已加入 gitignore）。Platform 管理员账号是 `admin`。
 
@@ -71,19 +71,17 @@ scripts/lti-dev.sh purge
 
 ## 手动联调步骤
 
-`seed` 已经完成课程级工具注册（规格 §8.2），接下来按规格 §8.4 在浏览器中操作。想手动演练教师自助注册的过程时，用 `ltidev_toolteacher` 登录 http://localhost，在课程 `test` → More → Connect to the university Moodle 中新建连接并选择跳转目标，再用 `t.tanaka` 在 `PROG101` → More → LTI External tools → Add tool 中按页面上的清单填写，保存后把编辑页网址和 client ID 填回页面（规格 §6.6）。命令行的等价做法是 `scripts/lti-course-tool.sh prepare "<名称>"` 和 `complete`。
+`seed` 已经完成课程级工具注册（规格 §8.2），接下来按规格 §8.4 在浏览器中操作。想手动演练教师自助注册的过程时，用 `ltidev_toolteacher` 登录 http://localhost，在课程 `test` → More → Connect to the university Moodle 中新建连接（课程未发布时先点发布按钮），再用 `t.tanaka` 在 `PROG101` → More → LTI External tools → Add tool 中按页面上的清单填写，保存后把编辑页网址和 client ID 填回页面（规格 §6.6）。命令行的等价做法是 `scripts/lti-course-tool.sh prepare` 和 `complete`。
 
-### 1. 在 Platform 课程中添加活动（Platform 教师，E6）
+### 1. 在 Platform 课程中添加活动（Platform 教师）
 
 1. 用 `t.tanaka` 登录，进入 `PROG101`，添加活动，选择课程级工具 `CodeRunner Agent (PROG101)`（或者直接打开 `seed` 最后打印的链接）。
-2. 点击 **Select content**。弹窗中的 Tool 页面只提供“Use existing account”：点 Log in，用 `ltidev_toolteacher` 登录，再点 **Link this account** → Continue。
-   - 弹窗空白时，检查 Tool 是否设置了 `allowframembedding=1`。容器启动时的 `configure_lti()`（联调环境设置了 `LTI_ENABLED=true`）和 `seed` 都会设置这一项；浏览器控制台出现 `frame-ancestors` 报错时，检查 `LTI_PLATFORM_HOSTS`。
-3. 在 “Published content” 中勾选测验的 “Add to course”，点 **Add content**，然后保存活动。
+2. 填写活动名（例如 `Programming exercises`）。学生会进入工具的自定义参数 `id=<课程 uuid>` 指向的课程，不需要点 “Select content”。其他保持默认，保存活动。
 
 ### 2. 学生启动（E1、E2）
 
 1. 用 `s.suzuki` 登录 Platform，打开该活动。
-2. 新窗口中应直接进入 Tool 的测验页面，并且已经登录。
+2. 新窗口中应直接进入 Tool 的 `test` 课程首页，并且已经登录。
 3. 在 Tool 中确认：
    - 用户名形如 `enrol_lti_13_<sha1>`。
    - 姓名为 Hanako Suzuki，邮箱正确。

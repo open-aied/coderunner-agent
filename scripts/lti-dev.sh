@@ -116,7 +116,7 @@ cmd_up() {
 
 cmd_seed() {
     ensure_credentials
-    local pport="${LTI_DEV_PLATFORM_PORT:-8080}" out regid loginurl key clientid typeid courseid
+    local pport="${LTI_DEV_PLATFORM_PORT:-8080}" out regid loginurl uuid key clientid typeid courseid
     info "seeding platform (simulated official Moodle)..."
     docker exec -u www-data \
         -e LTI_DEV_PLATFORM_TEACHER_PASSWORD -e LTI_DEV_PLATFORM_STUDENT_PASSWORD \
@@ -125,14 +125,15 @@ cmd_seed() {
     out=$(docker exec -u www-data -e LTI_DEV_TOOL_TEACHER_PASSWORD \
         cra-moodle php /lti-dev/seed_tool.php --platform-port="${pport}" --registration-name="${REG_NAME}" "$@")
     grep -v '^LTIDEV_' <<<"${out}" || true
-    read -r _ regid loginurl <<<"$(grep '^LTIDEV_REGISTRATION ' <<<"${out}")"
-    [ -n "${loginurl:-}" ] || error "seed_tool.php did not report the registration"
+    read -r _ regid loginurl uuid <<<"$(grep '^LTIDEV_REGISTRATION ' <<<"${out}")"
+    [ -n "${uuid:-}" ] || error "seed_tool.php did not report the registration"
 
     # The same steps as production (spec §8.2): prepare (above), the teacher adds the course tool, complete.
     info "adding the course-level tool to PROG101 on the platform (as teacher t.tanaka)..."
     key=$(scripts/lti-course-tool.sh publickey)
     out=$(docker exec -u www-data -e LTI_DEV_TOOL_PUBLIC_KEY="${key}" cra-lti-platform \
-        php /lti-dev/seed_course_tool.php --name="${REG_NAME}" --tool=http://localhost --loginurl="${loginurl}")
+        php /lti-dev/seed_course_tool.php --name="${REG_NAME}" --tool=http://localhost --loginurl="${loginurl}" \
+        --custom="id=${uuid}")
     grep -v '^LTIDEV_' <<<"${out}" || true
     read -r _ clientid typeid courseid <<<"$(grep '^LTIDEV_COURSE_TOOL ' <<<"${out}")"
     [ -n "${courseid:-}" ] || error "seed_course_tool.php did not report the course tool"

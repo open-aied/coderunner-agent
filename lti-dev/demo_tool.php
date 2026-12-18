@@ -128,27 +128,23 @@ if ($options['action'] === 'show') {
     }
     demo_table($rows, ['id' => '自建 id', 'name' => '姓名', 'enrol' => '选课方式', 'role' => '角色', 'ctx' => '角色所在上下文']);
 
-    demo_heading('5. 来自启动消息的课程与服务地址');
+    demo_heading('5. 来自启动消息的官方活动与课程');
     $deploymentids = demo_deployment_ids($issuer);
     $rows = [];
     if ($deploymentids) {
         [$insql, $params] = $DB->get_in_or_equal($deploymentids);
         foreach ($DB->get_records_sql(
-            "SELECT rl.id, rl.resourcelinkid, rl.lineitemsservice, rl.lineitemservice, rl.contextmembershipsurl,
-                    c.contextid AS platformcontext, c.type
+            "SELECT rl.id, rl.resourcelinkid, c.contextid AS platformcontext, c.type
                FROM {enrol_lti_resource_link} rl
           LEFT JOIN {enrol_lti_context} c ON c.id = rl.lticontextid
               WHERE rl.ltideploymentid $insql ORDER BY rl.id", $params) as $rl) {
             $rows[] = [
                 'rl' => $rl->resourcelinkid,
                 'ctx' => $rl->platformcontext . ' ' . $rl->type,
-                'ags' => $rl->lineitemservice ?: ($rl->lineitemsservice ? '(仅 lineitems)' : '（无）'),
-                'nrps' => $rl->contextmembershipsurl ?: '（无）',
             ];
         }
     }
-    demo_table($rows, ['rl' => '官方活动 resource_link', 'ctx' => '官方课程 context', 'ags' => '成绩服务（AGS lineitem）',
-        'nrps' => '名单服务（NRPS）']);
+    demo_table($rows, ['rl' => '官方活动 resource_link', 'ctx' => '官方课程 context']);
     exit(0);
 }
 

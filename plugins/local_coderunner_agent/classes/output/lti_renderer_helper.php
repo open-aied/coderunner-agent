@@ -121,52 +121,35 @@ class lti_renderer_helper {
     }
 
     /**
-     * Radio list of launch targets with an explanation each, and "publish" buttons for targets that are
-     * not published yet.
+     * Where students land (the course page), and a notice with a "publish" button while the course is
+     * not published as an LTI tool yet.
      *
-     * @param stdClass[] $options from course_tool_registration::target_options()
-     * @param string $current chosen target
+     * @param stdClass $target from course_tool_registration::course_target()
      * @param moodle_url $viewurl
      * @param bool $canpublish whether the user may publish resources in this course
      * @return string
      */
-    public static function target_form(array $options, string $current, moodle_url $viewurl, bool $canpublish): string {
-        $html = html_writer::start_tag('form', ['method' => 'post', 'action' => $viewurl->out(false)]);
-        $html .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
-        $html .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'action', 'value' => 'target']);
-        foreach ($options as $option) {
-            $id = 'lti-target-' . preg_replace('/[^a-z0-9]/', '-', $option->target);
-            $radio = html_writer::empty_tag('input', ['type' => 'radio', 'name' => 'target', 'value' => $option->target,
-                'id' => $id, 'class' => 'form-check-input'] + ($option->target === $current ? ['checked' => 'checked'] : []));
-            $title = self::str('lti_target_' . $option->kind, $option->name);
-            $label = html_writer::label(html_writer::tag('strong', $title), $id, false, ['class' => 'form-check-label']);
-            $details = html_writer::div(self::str('lti_target_' . $option->kind . '_help'), 'small');
-            if ($option->url) {
-                $details .= html_writer::div(self::str('lti_target_reaches') . ' '
-                    . html_writer::link($option->url, s($option->url->out(false))), 'small text-muted');
-                if ($option->tool) {
-                    $details .= html_writer::div(self::str('lti_target_published', s($option->tool->uuid)),
-                        'small text-muted');
-                } else if ($canpublish) {
-                    $details .= html_writer::tag('button', self::str('lti_publish'), ['type' => 'submit', 'name' => 'publish',
-                        'value' => $option->target, 'class' => 'btn btn-outline-primary btn-sm mt-1']);
-                } else {
-                    $details .= html_writer::div(self::str('lti_target_notpublished'), 'small text-warning');
-                }
-            }
-            $html .= html_writer::div($radio . $label . $details, 'form-check mb-3');
+    public static function course_target(stdClass $target, moodle_url $viewurl, bool $canpublish): string {
+        $html = html_writer::tag('p', self::str('lti_target_reaches') . ' '
+            . html_writer::link($target->url, s($target->url->out(false))));
+        if ($target->tool) {
+            return $html;
         }
-        $html .= html_writer::tag('button', self::str('lti_target_save'), ['type' => 'submit',
-            'class' => 'btn btn-primary btn-sm']);
-        $html .= html_writer::end_tag('form');
-        return html_writer::div($html, 'card card-body');
+        $notice = self::str('lti_target_notpublished');
+        if ($canpublish) {
+            $notice .= html_writer::div(self::post_button($viewurl, ['action' => 'publish'], self::str('lti_publish'),
+                'btn btn-primary btn-sm'), 'mt-2');
+        } else {
+            $notice .= ' ' . self::str('lti_target_askpublish');
+        }
+        return $html . html_writer::div($notice, 'alert alert-warning');
     }
 
     /**
      * The values the teacher enters in the official Moodle, with copy buttons.
      *
      * @param array[] $rows from course_tool_registration::teacher_sheet()
-     * @param bool $targetunpublished the chosen target is not published yet, so there is no id to give
+     * @param bool $targetunpublished the course is not published yet, so there is no id to give
      * @return string
      */
     public static function teacher_sheet(array $rows, bool $targetunpublished): string {
@@ -198,7 +181,7 @@ class lti_renderer_helper {
     }
 
     /**
-     * Step ③: the course tool edit page URL and client ID.
+     * Step 2: the course tool edit page URL and client ID.
      *
      * @param moodle_url $viewurl
      * @param stdClass $summary
@@ -229,6 +212,25 @@ class lti_renderer_helper {
             ['type' => 'submit', 'class' => 'btn btn-primary']);
         $html .= html_writer::end_tag('form');
         return html_writer::div($html, 'card card-body');
+    }
+
+    /**
+     * The question asked before deleting a connection, with what happens to users who launched through it.
+     *
+     * @param \enrol_lti\local\ltiadvantage\entity\application_registration $registration
+     * @param stdClass $impact from course_tool_registration::deletion_impact()
+     * @return string
+     */
+    public static function delete_confirm_message($registration, stdClass $impact): string {
+        if (!$registration->is_complete()) {
+            return self::str('lti_deletedraft_confirm', s($registration->get_name()));
+        }
+        $message = self::str('lti_delete_confirm', s($registration->get_name()));
+        if ($impact->users) {
+            $message .= html_writer::tag('p', self::str($impact->movetodeploymentid ? 'lti_delete_moveusers' : 'lti_delete_dropusers',
+                $impact->users));
+        }
+        return $message;
     }
 
     /**

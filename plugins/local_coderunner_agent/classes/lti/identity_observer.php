@@ -19,7 +19,7 @@ class identity_observer {
     private const CLAIM = 'https://purl.imsglobal.org/spec/lti/claim/';
 
     /** Scripts that run an LTI launch on this site. */
-    private const LAUNCH_SCRIPTS = ['/enrol/lti/launch.php', '/enrol/lti/launch_deeplink.php'];
+    private const LAUNCH_SCRIPTS = ['/enrol/lti/launch.php'];
 
     public static function user_loggedin(\core\event\user_loggedin $event): void {
         try {

@@ -2,7 +2,7 @@
 # Register a course-level LTI 1.3 tool of the official Moodle with this site, in two steps.
 # Runs plugins/local_coderunner_agent/cli/lti_course_tool.php inside the Moodle container.
 #
-#   scripts/lti-course-tool.sh prepare "PROG101 2027"
+#   scripts/lti-course-tool.sh prepare
 #   scripts/lti-course-tool.sh complete <regid> <official Moodle URL> <client ID> <deployment ID>
 #   scripts/lti-course-tool.sh show <regid>
 #   scripts/lti-course-tool.sh list
@@ -19,7 +19,7 @@ run() { docker exec -u www-data "${CONTAINER}" php "${CLI}" "$@"; }
 usage() { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-2}"; }
 
 case "${1:-}" in
-    prepare)   [ $# -eq 2 ] || usage; run --prepare --name="$2" ;;
+    prepare)   [ $# -eq 1 ] || usage; run --prepare ;;
     complete)  [ $# -eq 5 ] || usage; run --complete --regid="$2" --platform="$3" --clientid="$4" --deploymentid="$5" ;;
     show)      [ $# -eq 2 ] || usage; run --show --regid="$2" ;;
     list)      run --list ;;

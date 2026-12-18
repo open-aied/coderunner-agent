@@ -75,26 +75,18 @@ if ($regid && in_array($mode, ['delete', 'sheet'], true)) {
     }
 
     if ($mode === 'delete') {
-        $impact = $service->deletion_impact($regid);
-        $message = $str('lti_delete_confirm', s($registration->get_name()));
-        if ($impact->users) {
-            $message .= html_writer::tag('p', $str($impact->movetodeploymentid ? 'lti_delete_moveusers' : 'lti_delete_dropusers',
-                $impact->users));
-        }
         echo $OUTPUT->confirm(
-            $message,
+            ui::delete_confirm_message($registration, $service->deletion_impact($regid)),
             new single_button(new moodle_url($baseurl, ['action' => 'delete', 'regid' => $regid, 'sesskey' => sesskey()]),
                 get_string('delete'), 'post', single_button::BUTTON_DANGER),
             $baseurl
         );
     } else {
-        // The teacher sheet, with the custom parameter the course chose (if made from a course page).
+        // The teacher sheet, with the course's custom parameter (if made from a course page).
         $custom = '';
         $link = $service->get_link($regid);
         if ($link && $link->courseid && ($course = $DB->get_record('course', ['id' => $link->courseid]))) {
-            $options = $service->target_options($course);
-            $option = $options[$link->target] ?? $options[course_tool_registration::TARGET_COURSE];
-            $custom = course_tool_registration::custom_parameters($option);
+            $custom = course_tool_registration::custom_parameters($service->course_target($course));
         }
         echo html_writer::div(html_writer::link($baseurl, '« ' . $str('lti_back')), 'mb-3');
         echo $OUTPUT->heading(s($registration->get_name()), 3);

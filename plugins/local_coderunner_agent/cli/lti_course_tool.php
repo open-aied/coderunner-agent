@@ -42,8 +42,8 @@ Register a course-level LTI 1.3 tool of the official Moodle (two steps).
 Teachers do the same in the course: More > Connect to the university Moodle (lti.php).
 
 Usage:
-  lti_course_tool.php --prepare --name="PROG101 2027"
-      Create a draft registration and print what the teacher enters in the official Moodle:
+  lti_course_tool.php --prepare
+      Create a draft registration (named CodeRunner) and print what the teacher enters in the official Moodle:
       course > More > LTI External tools > Add tool.
   lti_course_tool.php --complete --regid=N --platform=https://lms.example --clientid=X --deploymentid=Y
       Finish the registration with the values shown after the teacher saved the course tool:
@@ -56,7 +56,6 @@ Usage:
       Print this site's LTI public key (PEM), for the course tool's "Public key" field.
 
 Options:
-  --name          Label for the registration (course name), only used on this site
   --platform      Official Moodle wwwroot, e.g. https://lms.example (= issuer)
   --clientid      Client ID shown on the saved course tool's edit page
   --deploymentid  typeid in the course tool edit page URL (coursetooledit.php?course=…&typeid=…)
@@ -65,7 +64,7 @@ EOT;
 
 [$options, $unrecognised] = cli_get_params([
     'prepare' => false, 'complete' => false, 'show' => false, 'list' => false, 'publickey' => false,
-    'name' => '', 'regid' => 0, 'platform' => '', 'clientid' => '', 'deploymentid' => '', 'help' => false,
+    'regid' => 0, 'platform' => '', 'clientid' => '', 'deploymentid' => '', 'help' => false,
 ], ['h' => 'help']);
 
 if ($unrecognised) {
@@ -87,10 +86,7 @@ try {
             break;
 
         case 'prepare':
-            if (trim($options['name']) === '') {
-                cli_error('--name is required, e.g. --name="PROG101 2027"');
-            }
-            $draft = $service->create_draft($options['name'], null, (int) get_admin()->id);
+            $draft = $service->create_draft(null, (int) get_admin()->id);
             cli_writeln("Draft registration {$draft->get_id()} created: {$draft->get_name()}");
             cli_writeln('');
             local_cra_cli_teacher_sheet($service, $draft->get_id());
@@ -141,7 +137,7 @@ function local_cra_cli_teacher_sheet(course_tool_registration $service, int $reg
     foreach ($sheet as $row) {
         cli_writeln($row['label']);
         if (strpos($row['label'], 'カスタムパラメータ') === 0) {
-            cli_writeln('    id=<uuid> from --list to fix where launches go, or empty to choose per activity (Deep Linking)');
+            cli_writeln('    id=<uuid> of the course, from --list');
             continue;
         }
         foreach (explode("\n", $row['value']) as $line) {
@@ -155,7 +151,7 @@ function local_cra_cli_teacher_sheet(course_tool_registration $service, int $reg
     cli_writeln('Then run: scripts/lti-course-tool.sh complete ' . $registration->get_id()
         . ' <official Moodle URL> <client ID> <typeid>');
     cli_writeln('');
-    cli_writeln('Each quiz must also be published on this site: course > Published as LTI tools > Add (LTI 1.3).');
+    cli_writeln('The course must also be published on this site: course > Published as LTI tools > Add (LTI 1.3).');
 }
 
 /**

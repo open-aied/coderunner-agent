@@ -83,7 +83,7 @@ cmd_accounts() {
     echo "  教师      t.tanaka    ${LTI_DEV_PLATFORM_TEACHER_PASSWORD}"
     echo "  学生      s.suzuki    ${LTI_DEV_PLATFORM_STUDENT_PASSWORD}   （学号 S2026001）"
     echo -e "${BOLD}自建 Moodle（代码评测工具）  ${TOOL}${NC}"
-    echo "  本地教师  ltidev_toolteacher  ${LTI_DEV_TOOL_TEACHER_PASSWORD}   （Deep Linking 绑定用）"
+    echo "  本地教师  ltidev_toolteacher  ${LTI_DEV_TOOL_TEACHER_PASSWORD}   （自助注册页面用）"
 }
 
 cmd_show() {

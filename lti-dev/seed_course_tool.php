@@ -20,6 +20,7 @@ require_once($CFG->dirroot . '/mod/lti/locallib.php');
     'name' => '',
     'tool' => 'http://localhost',
     'loginurl' => '',
+    'custom' => '',
 ]);
 
 global $DB;
@@ -34,7 +35,6 @@ $teacher = $DB->get_record('user', ['username' => $options['teacher']], '*', MUS
 
 $tool = rtrim($options['tool'], '/');
 $launch = $tool . '/enrol/lti/launch.php';
-$deeplink = $tool . '/enrol/lti/launch_deeplink.php';
 
 // The same fields as the teacher sheet (local_cra_cli_teacher_sheet in cli/lti_course_tool.php).
 $config = (object) [
@@ -46,17 +46,16 @@ $config = (object) [
     'lti_publickey' => $publickey,
     'lti_publickeyset' => '',
     'lti_initiatelogin' => $options['loginurl'],
-    'lti_redirectionuris' => $launch . "\n" . $deeplink,
+    'lti_redirectionuris' => $launch,
     'lti_launchcontainer' => LTI_LAUNCH_CONTAINER_WINDOW,
-    'lti_contentitem' => 1,
-    'lti_toolurl_ContentItemSelectionRequest' => $deeplink,
+    'lti_contentitem' => 0,
     'lti_coursevisible' => LTI_COURSEVISIBLE_ACTIVITYCHOOSER,   // hidden field on the course tool form
     'lti_sendname' => LTI_SETTING_ALWAYS,
     'lti_sendemailaddr' => LTI_SETTING_ALWAYS,
-    'lti_acceptgrades' => LTI_SETTING_DELEGATE,
+    'lti_acceptgrades' => LTI_SETTING_DELEGATE,                  // form default
     'lti_forcessl' => 0,
-    'lti_customparameters' => '',
-    'ltiservice_gradesynchronization' => 1,                      // "Use this service for grade sync only"
+    'lti_customparameters' => $options['custom'],   // id=<uuid>: where launches go
+    'ltiservice_gradesynchronization' => 0,                      // AGS off: grades are not sent back
 ];
 
 $existing = $DB->get_record('lti_types', ['course' => $course->id, 'name' => $options['name']], '*', IGNORE_MULTIPLE);

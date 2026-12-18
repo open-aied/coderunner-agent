@@ -99,10 +99,10 @@ LTI_PLATFORM_HOSTS=lms.your-school.example
 ```
 
 Then run `./setup.sh --prod` (or restart the `moodle` container). On every start the
-container enables the LTI authentication and enrolment plugins, allows framing for
-Deep Linking, forces secure cookies (`SameSite=None` needs HTTPS), and sends
-`Content-Security-Policy: frame-ancestors` so that only the official Moodle can embed
-the site. Check the log for `[moodle] LTI enabled`:
+container enables the LTI authentication and enrolment plugins, forces secure cookies
+(`SameSite=None` needs HTTPS), and records which official Moodle may be registered.
+Students launch in a new window, so the site is never embedded in an iframe. Check the
+log for `[moodle] LTI enabled`:
 
 ```bash
 docker logs cra-moodle 2>&1 | grep LTI
@@ -111,14 +111,14 @@ docker logs cra-moodle 2>&1 | grep LTI
 Each course is registered once, without the official Moodle's site admin: the course
 teacher adds a course-level LTI 1.3 tool (public key type "RSA key"). Teachers do this
 themselves from their course here: **More → Connect to the university Moodle**
-(`/local/coderunner_agent/lti.php`). It shows the values to enter, lets them choose
-where students land (the course page, one quiz, or Deep Linking), and checks the
+(`/local/coderunner_agent/lti.php`). It publishes the course if needed (students always
+land on its course page), shows the values to enter, and checks the
 connection; the step-by-step guide for teachers is
 [docs/lti-teacher-guide.md](docs/lti-teacher-guide.md). Admins see every connection under
 Site administration → Plugins → Local plugins → LTI connections to the university Moodle. The same steps from the command line:
 
 ```bash
-scripts/lti-course-tool.sh prepare "PROG101 2027"   # prints what the teacher enters
+scripts/lti-course-tool.sh prepare                  # prints what the teacher enters
 scripts/lti-course-tool.sh complete <regid> https://lms.your-school.example <client ID> <deployment ID>
 scripts/lti-course-tool.sh list                     # registrations and published id=<uuid>
 ```

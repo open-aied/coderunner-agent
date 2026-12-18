@@ -28,7 +28,6 @@
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="registrationid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="enrol_lti_app_registration.id"/>
         <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Course of this site the connection is for; null when made from the CLI"/>
-        <FIELD NAME="target" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="course" SEQUENCE="false" COMMENT="Launch target: course, cm:id or deeplinking"/>
         <FIELD NAME="createdby" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="lastcheck" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Time of the latest platform key check"/>
         <FIELD NAME="lastcheckok" TYPE="int" LENGTH="1" NOTNULL="false" SEQUENCE="false"/>

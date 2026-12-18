@@ -5,7 +5,6 @@ defined('MOODLE_INTERNAL') || die();
 
 use context;
 use context_course;
-use context_module;
 use enrol_lti\local\ltiadvantage\entity\application_registration;
 use enrol_lti\local\ltiadvantage\repository\application_registration_repository;
 use enrol_lti\local\ltiadvantage\repository\context_repository;
@@ -19,8 +18,8 @@ use moodle_url;
 use stdClass;
 
 /**
- * Course-level LTI 1.3 tools of the official Moodle: register, check, choose where launches go,
- * publish targets and delete. Used by cli/lti_course_tool.php, lti.php (teachers) and
+ * Course-level LTI 1.3 tools of the official Moodle: register, check, publish the course they
+ * launch into and delete. Used by cli/lti_course_tool.php, lti.php (teachers) and
  * lti_admin.php (admins).
  *
  * A course tool gets its client ID only after the teacher saves it on the official Moodle, so
@@ -29,14 +28,11 @@ use stdClass;
  */
 class course_tool_registration {
 
-    /** Which course of this site a registration was made for, and the chosen launch target. */
+    /** Which course of this site a registration was made for. */
     public const LINK_TABLE = 'local_cra_lti_link';
 
-    /** Launch target: the whole course. */
-    public const TARGET_COURSE = 'course';
-
-    /** Launch target: chosen per activity with Deep Linking (the tool's custom parameter stays empty). */
-    public const TARGET_DEEPLINKING = 'deeplinking';
+    /** Name of every new registration; the teacher enters it as the tool name in the official Moodle. */
+    public const TOOL_NAME = 'CodeRunner';
 
     /** Drafts made from the course page are deleted after this long. */
     public const DRAFT_TTL = 30 * DAYSECS;
@@ -54,26 +50,21 @@ class course_tool_registration {
     // ── Registrations and links ─────────────────────────────────────────────────
 
     /**
-     * Create a draft registration (the "prepare" step) and its link row.
+     * Create a draft registration (the "prepare" step), named {@see self::TOOL_NAME}, and its link row.
      *
-     * @param string $name label, only used on this site
      * @param int|null $courseid course of this site the connection is for; null from the CLI
      * @param int $userid creator
      * @return application_registration
      */
-    public function create_draft(string $name, ?int $courseid, int $userid): application_registration {
+    public function create_draft(?int $courseid, int $userid): application_registration {
         global $DB;
-        $name = \core_text::substr(trim($name), 0, 255);
-        if ($name === '') {
-            throw new moodle_exception('lti_error_name', self::COMPONENT);
-        }
         self::require_lti_enabled();
-        $registration = $this->registration_service()->create_draft_application_registration((object) ['name' => $name]);
+        $registration = $this->registration_service()->create_draft_application_registration(
+            (object) ['name' => self::TOOL_NAME]);
         $now = time();
         $DB->insert_record(self::LINK_TABLE, (object) [
             'registrationid' => $registration->get_id(),
             'courseid' => $courseid ?: null,
-            'target' => self::TARGET_COURSE,
             'createdby' => $userid,
             'timecreated' => $now,
             'timemodified' => $now,
@@ -150,7 +141,6 @@ class course_tool_registration {
             'deploymentids' => array_values(array_map(fn($d) => $d->get_deploymentid(), $deployments)),
             'link' => $link,
             'courseid' => $link->courseid ?? null,
-            'target' => $link->target ?? null,
             'createdby' => $link->createdby ?? null,
             'timecreated' => $link->timecreated ?? null,
             'check' => $link && $link->lastcheck
@@ -174,7 +164,6 @@ class course_tool_registration {
     public function teacher_sheet(application_registration $registration, string $customparameters): array {
         global $CFG;
         $launch = $CFG->wwwroot . '/enrol/lti/launch.php';
-        $deeplink = $CFG->wwwroot . '/enrol/lti/launch_deeplink.php';
         $login = $CFG->wwwroot . '/enrol/lti/login.php?id=' . $registration->get_uniqueid();
         return [
             ['label' => 'ツール名 (Tool name)', 'value' => $registration->get_name(), 'change' => false],
@@ -183,13 +172,9 @@ class course_tool_registration {
             ['label' => '公開鍵タイプ (Public key type)', 'value' => 'RSAキー (RSA key)', 'change' => true],
             ['label' => '公開鍵 (Public key)', 'value' => trim(self::public_key()), 'change' => false],
             ['label' => 'ログイン開始URL (Initiate login URL)', 'value' => $login, 'change' => false],
-            ['label' => 'リダイレクトURI (Redirection URI(s))', 'value' => $launch . "\n" . $deeplink, 'change' => false],
+            ['label' => 'リダイレクトURI (Redirection URI(s))', 'value' => $launch, 'change' => false],
             ['label' => 'カスタムパラメータ (Custom parameters)', 'value' => $customparameters, 'change' => $customparameters !== ''],
             ['label' => 'デフォルト起動コンテナ (Default launch container)', 'value' => '新しいウィンドウ (New window)',
-                'change' => true],
-            ['label' => 'ディープリンクをサポートする (Supports Deep Linking)', 'value' => '✓', 'change' => true],
-            ['label' => 'コンテンツ選択URL (Content Selection URL)', 'value' => $deeplink, 'change' => false],
-            ['label' => 'IMS LTI課題および評定サービス (AGS)', 'value' => '評定同期にのみ使用する (grade sync only)',
                 'change' => true],
             ['label' => 'ランチャ名をツールと共有する (Share launcher\'s name)', 'value' => '常に (Always)', 'change' => true],
             ['label' => 'ランチャのメールをツールと共有する (Share launcher\'s email)', 'value' => '常に (Always)',
@@ -416,110 +401,61 @@ class course_tool_registration {
     // ── Launch target ───────────────────────────────────────────────────────────
 
     /**
-     * Where launches through a course's tool can go: the course, each quiz, or Deep Linking.
+     * Where launches through a course's tool go: always the course page. Students choose a quiz there.
      *
      * @param stdClass $course
-     * @return stdClass[] keyed by target ('course', 'cm:<id>', 'deeplinking'); each
-     *                    {target, kind, name, context, url, tool} where tool is the published
-     *                    LTI 1.3 resource (or null when not published yet)
+     * @return stdClass {name, context, url, tool} where tool is the published LTI 1.3 resource of the
+     *                  course (or null when not published yet)
      */
-    public function target_options(stdClass $course): array {
+    public function course_target(stdClass $course): stdClass {
         $context = context_course::instance($course->id);
-        $options = [self::TARGET_COURSE => (object) [
-            'target' => self::TARGET_COURSE,
-            'kind' => 'course',
+        return (object) [
             'name' => format_string($course->fullname, true, ['context' => $context]),
             'context' => $context,
             'url' => new moodle_url('/course/view.php', ['id' => $course->id]),
             'tool' => $this->published_tool($context),
-        ]];
-        foreach (get_fast_modinfo($course)->get_instances_of('quiz') as $cm) {
-            $cmcontext = context_module::instance($cm->id);
-            $options['cm:' . $cm->id] = (object) [
-                'target' => 'cm:' . $cm->id,
-                'kind' => 'quiz',
-                'name' => format_string($cm->name, true, ['context' => $cmcontext]),
-                'context' => $cmcontext,
-                'url' => new moodle_url('/mod/quiz/view.php', ['id' => $cm->id]),
-                'tool' => $this->published_tool($cmcontext),
-            ];
-        }
-        $options[self::TARGET_DEEPLINKING] = (object) [
-            'target' => self::TARGET_DEEPLINKING,
-            'kind' => 'deeplinking',
-            'name' => '',
-            'context' => null,
-            'url' => null,
-            'tool' => null,
         ];
-        return $options;
     }
 
     /**
-     * The custom parameter line for a target: "id=<uuid>", '' for Deep Linking, or null when the
-     * target is not published yet.
+     * The custom parameter line for the course: "id=<uuid>", or null when it is not published yet.
      *
-     * @param stdClass $option one of {@see self::target_options()}
+     * @param stdClass $target from {@see self::course_target()}
      * @return string|null
      */
-    public static function custom_parameters(stdClass $option): ?string {
-        if ($option->kind === 'deeplinking') {
-            return '';
-        }
-        return $option->tool ? 'id=' . $option->tool->uuid : null;
+    public static function custom_parameters(stdClass $target): ?string {
+        return $target->tool ? 'id=' . $target->tool->uuid : null;
     }
 
     /**
-     * Save the launch target chosen for a registration of a course.
-     *
-     * @param int $regid
-     * @param stdClass $course
-     * @param string $target a key of {@see self::target_options()}
-     */
-    public function set_target(int $regid, stdClass $course, string $target): void {
-        global $DB;
-        $link = $this->require_course_link($regid, (int) $course->id);
-        if (!array_key_exists($target, $this->target_options($course))) {
-            throw new moodle_exception('lti_error_target', self::COMPONENT);
-        }
-        $DB->update_record(self::LINK_TABLE, (object) ['id' => $link->id, 'target' => $target, 'timemodified' => time()]);
-    }
-
-    /**
-     * Publish a course or quiz as an LTI Advantage resource with the recommended settings (spec §8.3):
-     * students created automatically, teachers asked to create or link an account, the course language,
-     * grade sync for quizzes.
+     * Publish a course as an LTI Advantage resource with the recommended settings (spec §8.3):
+     * students created automatically, teachers asked to create or link an account, the course language.
      *
      * @param stdClass $course
-     * @param string $target 'course' or 'cm:<id>'
      * @return stdClass the published resource (enrol_lti_tools row)
      */
-    public function publish(stdClass $course, string $target): stdClass {
+    public function publish(stdClass $course): stdClass {
         global $CFG, $DB;
         require_once($CFG->dirroot . '/auth/lti/auth.php');
         self::require_lti_enabled();
-        $options = $this->target_options($course);
-        $option = $options[$target] ?? null;
-        if (!$option || $option->kind === 'deeplinking') {
-            throw new moodle_exception('lti_error_target', self::COMPONENT);
-        }
-        if ($option->tool) {
-            return $option->tool;
+        $target = $this->course_target($course);
+        if ($target->tool) {
+            return $target->tool;
         }
         $roleinstructor = $DB->get_field('role', 'id', ['shortname' => 'editingteacher'], MUST_EXIST);
         $rolelearner = $DB->get_field('role', 'id', ['shortname' => 'student'], MUST_EXIST);
-        $name = \core_text::substr('LTI: ' . $option->name, 0, 255);
+        $name = \core_text::substr('LTI: ' . $target->name, 0, 255);
         // The same fields as the "Add" form of enrol/lti (Published as LTI tools).
         enrol_get_plugin('lti')->add_instance($course, [
             'name' => $name,
             'status' => ENROL_INSTANCE_ENABLED,
-            'contextid' => $option->context->id,
+            'contextid' => $target->context->id,
             'ltiversion' => 'LTI-1p3',
             'roleinstructor' => $roleinstructor,
             'rolelearner' => $rolelearner,
             'provisioningmodelearner' => \auth_plugin_lti::PROVISIONING_MODE_AUTO_ONLY,
             'provisioningmodeinstructor' => \auth_plugin_lti::PROVISIONING_MODE_PROMPT_NEW_EXISTING,
-            'gradesync' => $option->kind === 'quiz' ? 1 : 0,
+            'gradesync' => 0,
             'gradesynccompletion' => 0,
             'membersync' => 0,
             'membersyncmode' => \enrol_lti\helper::MEMBER_SYNC_ENROL_AND_UNENROL,
@@ -534,7 +470,7 @@ class course_tool_registration {
             'timezone' => '99',
             'lang' => !empty($course->lang) ? $course->lang : $CFG->lang,
         ]);
-        $tool = $this->published_tool($option->context);
+        $tool = $this->published_tool($target->context);
         if (!$tool) {
             throw new moodle_exception('lti_error_publish', self::COMPONENT);
         }

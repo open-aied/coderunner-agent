@@ -59,7 +59,6 @@ function xmldb_local_coderunner_agent_upgrade($oldversion) {
         $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
         $table->add_field('registrationid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
         $table->add_field('courseid', XMLDB_TYPE_INTEGER, '10', null, null, null, null);
-        $table->add_field('target', XMLDB_TYPE_CHAR, '20', null, XMLDB_NOTNULL, null, 'course');
         $table->add_field('createdby', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
         $table->add_field('lastcheck', XMLDB_TYPE_INTEGER, '10', null, null, null, null);
         $table->add_field('lastcheckok', XMLDB_TYPE_INTEGER, '1', null, null, null, null);
