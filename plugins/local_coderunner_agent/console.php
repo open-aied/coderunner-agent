@@ -38,16 +38,20 @@ $courseid = optional_param('courseid', 0, PARAM_INT);
 $action = optional_param('action', '', PARAM_ALPHA);
 
 require_login(null, false);
+if (isguestuser()) {
+    // The console can be the start page, which Moodle also applies to guests.
+    redirect(new moodle_url('/course/index.php'));
+}
 
 $component = 'local_coderunner_agent';
 $str = fn(string $id, $a = null) => get_string($id, $component, $a);
 $systemcontext = context_system::instance();
 $isadmin = has_capability('moodle/site:config', $systemcontext);
 $courses = repository::courses((int) $USER->id);
-$newcoursecategory = core_course_category::get_nearest_editable_subcategory(core_course_category::top(), ['create']);
+$newcoursecategory = repository::new_course_category();
 
 // Students (and anyone else with nothing to manage) land here when the console is the start page.
-if (!$courses && !$isadmin && !$newcoursecategory) {
+if (!repository::user_can_use_console(true)) {
     redirect(new moodle_url('/my/courses.php'));
 }
 
@@ -57,11 +61,11 @@ if ($courseid && !isset($courses[$courseid])) {
         'nopermissions', '');
 }
 if (!$courseid) {
-    $last = (int) get_user_preferences('local_coderunner_agent_console_course', 0);
+    $last = (int) get_user_preferences(\local_coderunner_agent\privacy\provider::PREF_CONSOLE_COURSE, 0);
     $courseid = isset($courses[$last]) ? $last : (int) (array_key_first($courses) ?? 0);
 }
 if ($courseid) {
-    set_user_preference('local_coderunner_agent_console_course', $courseid);
+    set_user_preference(\local_coderunner_agent\privacy\provider::PREF_CONSOLE_COURSE, $courseid);
 }
 
 $baseurl = new moodle_url('/local/coderunner_agent/console.php');
@@ -95,8 +99,10 @@ foreach ($courses as $c) {
     $ctx = context_course::instance($c->id);
     $options[] = [
         'id' => $c->id,
-        'label' => format_string($c->fullname, true, ['context' => $ctx]) . ' (' . format_string($c->shortname, true,
-            ['context' => $ctx]) . ')' . ($c->visible ? '' : ' – ' . $str('console_hidden')),
+        // Mustache escapes, so format_string() must not.
+        'label' => format_string($c->fullname, true, ['context' => $ctx, 'escape' => false]) . ' ('
+            . format_string($c->shortname, true, ['context' => $ctx, 'escape' => false]) . ')'
+            . ($c->visible ? '' : ' – ' . $str('console_hidden')),
         'selected' => (int) $c->id === $courseid,
     ];
 }
@@ -106,7 +112,7 @@ $coursedata = null;
 if ($courseid) {
     $course = get_course($courseid);
     $context = context_course::instance($courseid);
-    $stats = repository::course_stats([$courseid])[$courseid];
+    $stats = repository::course_stats($courseid);
     $quizzes = repository::quiz_summary($course);
     $returnurl = '/local/coderunner_agent/console.php?courseid=' . $courseid;
     $tiles = [];
@@ -117,8 +123,9 @@ if ($courseid) {
         'links' => [
             $item($str('console_opencourse'), $link('/course/view.php', ['id' => $courseid]), true),
             $item(get_string('participants'), $link('/user/index.php', ['id' => $courseid])),
+            // course/edit.php only honours returnurl with the sesskey.
             $item(get_string('settings'), $link('/course/edit.php',
-                ['id' => $courseid, 'returnto' => 'url', 'returnurl' => $returnurl])),
+                ['id' => $courseid, 'returnto' => 'url', 'returnurl' => $returnurl, 'sesskey' => sesskey()])),
         ],
     ];
 
@@ -193,7 +200,7 @@ if ($courseid) {
 
     $coursedata = [
         'id' => $courseid,
-        'fullname' => format_string($course->fullname, true, ['context' => $context]),
+        'fullname' => format_string($course->fullname, true, ['context' => $context, 'escape' => false]),
         'hidden' => !$course->visible,
         'tiles' => $tiles,
     ];
@@ -268,7 +275,7 @@ $data = [
     'hascourses' => (bool) $options,
     'newcourseurl' => $newcoursecategory
         ? $link('/course/edit.php', ['category' => $newcoursecategory->id, 'returnto' => 'url',
-            'returnurl' => '/local/coderunner_agent/console.php'])
+            'returnurl' => '/local/coderunner_agent/console.php', 'sesskey' => sesskey()])
         : '',
     'course' => $coursedata,
     'sitetiles' => $sitetiles ? $normalise($sitetiles) : [],

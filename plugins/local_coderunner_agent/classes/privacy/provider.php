@@ -25,7 +25,11 @@ use local_coderunner_agent\lti\identity_repository;
 class provider implements
         \core_privacy\local\metadata\provider,
         \core_privacy\local\request\plugin\provider,
-        \core_privacy\local\request\core_userlist_provider {
+        \core_privacy\local\request\core_userlist_provider,
+        \core_privacy\local\request\user_preference_provider {
+
+    /** User preference: the course last opened on the CodeRunner console (console.php). */
+    public const PREF_CONSOLE_COURSE = 'local_coderunner_agent_console_course';
 
     public static function get_metadata(collection $collection): collection {
         $collection->add_database_table(identity_repository::TABLE, [
@@ -54,7 +58,22 @@ class provider implements
             'rating' => 'privacy:metadata:agentapi:rating',
         ], 'privacy:metadata:agentapi');
 
+        $collection->add_user_preference(self::PREF_CONSOLE_COURSE, 'privacy:metadata:preference:consolecourse');
+
         return $collection;
+    }
+
+    /**
+     * Export the user's preferences of this plugin.
+     *
+     * @param int $userid
+     */
+    public static function export_user_preferences(int $userid) {
+        $courseid = get_user_preferences(self::PREF_CONSOLE_COURSE, null, $userid);
+        if ($courseid !== null) {
+            writer::export_user_preference('local_coderunner_agent', self::PREF_CONSOLE_COURSE, $courseid,
+                get_string('privacy:metadata:preference:consolecourse', 'local_coderunner_agent'));
+        }
     }
 
     public static function get_contexts_for_userid(int $userid): contextlist {

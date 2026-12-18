@@ -39,6 +39,10 @@ class hook_callbacks {
      * @param extend_default_homepage $hook
      */
     public static function extend_default_homepage(extend_default_homepage $hook): void {
+        // On a user's own preferences page, offer it only to those who can use it.
+        if ($hook->userpreference && !repository::user_can_use_console()) {
+            return;
+        }
         $hook->add_option(new moodle_url(site_profile::HOMEPAGE), new \lang_string('console', 'local_coderunner_agent'));
     }
 }

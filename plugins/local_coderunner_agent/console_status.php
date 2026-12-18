@@ -17,7 +17,7 @@ use local_coderunner_agent\console\repository;
 use local_coderunner_agent\console\service_status;
 
 require_login(null, false);
-if (!repository::user_can_use_console()) {
+if (!repository::user_can_use_console(true)) {
     local_coderunner_agent_json_response(403, ['detail' => get_string('nopermissions', 'error', get_string('console', 'local_coderunner_agent'))]);
 }
 \core\session\manager::write_close();

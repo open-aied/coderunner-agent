@@ -32,7 +32,7 @@ Options:
   --status     Show each item and whether it matches the profile (default)
   --apply      Apply the profile. Does nothing if it is already applied, unless --force
   --force      With --apply: apply again items that were changed back by hand
-  --revert     Put back every value the profile changed
+  --revert     Put back the values the profile changed (values changed by hand since are left alone)
   -h, --help   Print this help
 ";
 if ($options['help'] || ($options['apply'] && $options['revert'])) {
@@ -43,7 +43,7 @@ if ($options['help'] || ($options['apply'] && $options['revert'])) {
 if ($options['apply']) {
     $wasapplied = site_profile::is_applied();
     $changed = site_profile::apply((bool) $options['force']);
-    if ($wasapplied && !$options['force']) {
+    if ($wasapplied && !$options['force'] && $changed === 0) {
         cli_writeln('[site profile] already applied; nothing changed (use --force to apply again)');
     } else {
         cli_writeln("[site profile] applied: {$changed} value(s) changed");
@@ -51,8 +51,8 @@ if ($options['apply']) {
     exit(0);
 }
 if ($options['revert']) {
-    $changed = site_profile::revert();
-    cli_writeln("[site profile] reverted: {$changed} value(s) restored");
+    $result = site_profile::revert();
+    cli_writeln("[site profile] reverted: {$result->restored} value(s) restored, {$result->skipped} changed by hand and left alone");
     exit(0);
 }
 

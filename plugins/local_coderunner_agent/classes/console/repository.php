@@ -4,8 +4,6 @@ namespace local_coderunner_agent\console;
 defined('MOODLE_INTERNAL') || die();
 
 use context_course;
-use local_coderunner_agent\course_settings;
-use local_coderunner_agent\lti\course_tool_registration;
 use stdClass;
 
 /**
@@ -16,6 +14,9 @@ class repository {
 
     /** Capability that makes a course show up on the console. */
     public const MANAGE_CAPABILITY = 'moodle/course:update';
+
+    /** Seconds the navigation keeps its "can use the console" answer. */
+    private const ACCESS_TTL = 300;
 
     /**
      * Courses the user can edit, by name.
@@ -36,78 +37,69 @@ class repository {
     }
 
     /**
-     * Whether the user has anything to do on the console (cheap enough for every page: cached in the session).
+     * The category where the user can create a course, if any (moodle/course:create in a category or the system).
      *
+     * @return \core_course_category|null
+     */
+    public static function new_course_category(): ?\core_course_category {
+        return \core_course_category::get_nearest_editable_subcategory(\core_course_category::top(), ['create']);
+    }
+
+    /**
+     * Whether the user has anything to do on the console: a course they can edit, a category where they can create
+     * one, or site configuration. Used by console.php, console_status.php and the navigation entry; the latter runs on
+     * every page, so the answer is kept in the session for a few minutes. The console pages themselves pass $fresh,
+     * so a newly added teacher is never turned away; the fresh answer refreshes the cache.
+     *
+     * @param bool $fresh check now instead of using the cached answer
      * @return bool
      */
-    public static function user_can_use_console(): bool {
+    public static function user_can_use_console(bool $fresh = false): bool {
         global $SESSION, $USER;
         if (!isloggedin() || isguestuser()) {
             return false;
         }
-        if (is_siteadmin()) {
+        if (has_capability('moodle/site:config', \context_system::instance())) {
             return true;
         }
         $cached = $SESSION->local_coderunner_agent_console ?? null;
-        if (!is_array($cached) || $cached['userid'] !== (int) $USER->id) {
-            $can = has_capability('moodle/course:create', \context_system::instance())
-                || (bool) get_user_capability_course(self::MANAGE_CAPABILITY, $USER->id, true, '', '', 1);
-            $cached = ['userid' => (int) $USER->id, 'can' => $can];
+        if ($fresh || !is_array($cached) || !isset($cached['userid'], $cached['can'], $cached['time'])
+                || $cached['userid'] !== (int) $USER->id || $cached['time'] < time() - self::ACCESS_TTL) {
+            $can = (bool) get_user_capability_course(self::MANAGE_CAPABILITY, $USER->id, true, '', '', 1)
+                || self::new_course_category() !== null;
+            $cached = ['userid' => (int) $USER->id, 'can' => $can, 'time' => time()];
             $SESSION->local_coderunner_agent_console = $cached;
         }
         return $cached['can'];
     }
 
     /**
-     * Counts shown on each course card.
+     * Counts shown on the course tiles.
      *
-     * @param int[] $courseids
-     * @return array<int, stdClass> courseid => {students, questions, quizzes, connections, agent}
+     * @param int $courseid
+     * @return stdClass {students, questions (latest version of each CodeRunner question, prototypes left out, in the
+     *                  course's question banks and those of its activities)}
      */
-    public static function course_stats(array $courseids): array {
+    public static function course_stats(int $courseid): stdClass {
         global $DB;
-        if (!$courseids) {
-            return [];
-        }
-        [$insql, $params] = $DB->get_in_or_equal($courseids, SQL_PARAMS_NAMED);
-
-        $questions = $DB->get_records_sql_menu(
-            "SELECT cctx.instanceid, COUNT(DISTINCT qbe.id)
-               FROM {context} cctx
-               JOIN {context} ctx ON ctx.id = cctx.id OR ctx.path LIKE " . $DB->sql_concat('cctx.path', "'/%'") . "
+        $context = context_course::instance($courseid);
+        $questions = $DB->count_records_sql(
+            "SELECT COUNT(DISTINCT qbe.id)
+               FROM {context} ctx
                JOIN {question_categories} qc ON qc.contextid = ctx.id
                JOIN {question_bank_entries} qbe ON qbe.questioncategoryid = qc.id
                JOIN {question_versions} qv ON qv.questionbankentryid = qbe.id
                JOIN {question} q ON q.id = qv.questionid
                JOIN {question_coderunner_options} o ON o.questionid = q.id
-              WHERE cctx.contextlevel = :courselevel AND cctx.instanceid $insql
+              WHERE (ctx.id = :ctxid OR ctx.path LIKE :ctxpath)
                 AND q.qtype = 'coderunner' AND o.prototypetype = 0 AND qv.status <> :hidden
                 AND qv.version = (SELECT MAX(v2.version) FROM {question_versions} v2
-                                   WHERE v2.questionbankentryid = qbe.id)
-           GROUP BY cctx.instanceid",
-            $params + ['courselevel' => CONTEXT_COURSE, 'hidden' => 'hidden']);
-
-        $quizzes = $DB->get_records_sql_menu(
-            "SELECT course, COUNT(1) FROM {quiz} WHERE course $insql GROUP BY course", $params);
-
-        $connections = $DB->get_records_sql_menu(
-            "SELECT l.courseid, COUNT(1)
-               FROM {" . course_tool_registration::LINK_TABLE . "} l
-               JOIN {enrol_lti_app_registration} r ON r.id = l.registrationid
-              WHERE l.courseid $insql AND r.status = 1
-           GROUP BY l.courseid", $params);
-
-        $stats = [];
-        foreach ($courseids as $courseid) {
-            $stats[$courseid] = (object) [
-                'students' => count_enrolled_users(context_course::instance($courseid), 'mod/quiz:attempt', 0, true),
-                'questions' => (int) ($questions[$courseid] ?? 0),
-                'quizzes' => (int) ($quizzes[$courseid] ?? 0),
-                'connections' => (int) ($connections[$courseid] ?? 0),
-                'agent' => course_settings::agent_enabled($courseid),
-            ];
-        }
-        return $stats;
+                                   WHERE v2.questionbankentryid = qbe.id)",
+            ['ctxid' => $context->id, 'ctxpath' => $context->path . '/%', 'hidden' => 'hidden']);
+        return (object) [
+            'students' => count_enrolled_users($context, 'mod/quiz:attempt', 0, true),
+            'questions' => $questions,
+        ];
     }
 
     /**

@@ -53,18 +53,20 @@ class site_profile {
     ];
 
     /**
-     * Whether the profile is applied.
+     * Whether the profile is applied (fully, or partly by an apply that failed halfway).
      *
      * @return bool
      */
     public static function is_applied(): bool {
-        return !empty(get_config(self::COMPONENT, self::APPLIED_KEY));
+        // A backup without the flag is left by an apply that failed halfway; it can still be undone.
+        return !empty(get_config(self::COMPONENT, self::APPLIED_KEY)) || !empty(get_config(self::COMPONENT, self::BACKUP_KEY));
     }
 
     /**
      * Every item of the profile with its current state.
      *
-     * @return stdClass[] each {key, type, name, current, target, matches}; items whose plugin is not installed are left out
+     * @return stdClass[] each {key, type, name, current, isset, target, matches}; items whose plugin is not installed
+     *                    are left out
      */
     public static function items(): array {
         $items = [];
@@ -85,84 +87,137 @@ class site_profile {
 
     /**
      * Apply the profile. Does nothing when it is already applied, unless $force (then items changed back by hand
-     * are applied again; the values from before the first apply stay remembered).
+     * are applied again).
+     *
+     * The values about to change are saved before anything is changed, so a failure halfway leaves a backup that
+     * revert() can use. Only values the profile actually changes are remembered: an item changed back by hand and
+     * applied again remembers its value from just before this apply (the administrator's latest choice), and so do
+     * the activities of such a module type.
      *
      * @param bool $force
      * @return int number of values changed
      */
     public static function apply(bool $force = false): int {
-        if (self::is_applied() && !$force) {
+        global $DB;
+        if (get_config(self::COMPONENT, self::APPLIED_KEY) && !$force) {
             return 0;
         }
         $backup = self::backup();
-        $changed = 0;
-        foreach (self::items() as $item) {
-            if (!array_key_exists($item->key, $backup)) {
-                $backup[$item->key] = $item->current;
-            }
-            if (!$item->matches) {
-                self::set($item, $item->target);
-                $changed++;
+        $tochange = array_filter(self::items(), fn(stdClass $item) => !$item->matches);
+        foreach ($tochange as $item) {
+            $backup['items'][$item->key] = $item->isset ? $item->current : null;
+            if ($item->type === 'mod') {
+                // Hiding a module type overwrites course_modules.visibleold, which Moodle does not put back when the
+                // type is shown again (core_plugin_manager mod::enable_plugin()). Keep both flags of each activity.
+                $moduleid = $DB->get_field('modules', 'id', ['name' => $item->name], MUST_EXIST);
+                foreach ($DB->get_records('course_modules', ['module' => $moduleid], '', 'id, course, visible, visibleold') as $cm) {
+                    $backup['cms'][$cm->id] = [(int) $cm->course, (int) $cm->visible, (int) $cm->visibleold];
+                }
             }
         }
-        set_config(self::BACKUP_KEY, json_encode($backup), self::COMPONENT);
+        self::save_backup($backup);
+        foreach ($tochange as $item) {
+            self::set($item, $item->target);
+        }
         set_config(self::APPLIED_KEY, time(), self::COMPONENT);
         self::after_change();
-        return $changed;
+        return count($tochange);
     }
 
     /**
-     * Put back every value the profile changed.
+     * Put back the values the profile changed. A value that was changed by hand since (it no longer equals what the
+     * profile set) is left alone.
      *
-     * @return int number of values changed
+     * @return stdClass {restored: int, skipped: int}
      */
-    public static function revert(): int {
+    public static function revert(): stdClass {
+        global $DB;
         $backup = self::backup();
-        $changed = 0;
+        $result = (object) ['restored' => 0, 'skipped' => 0];
+        $restoredmodules = [];
         foreach (self::items() as $item) {
-            if (!array_key_exists($item->key, $backup)) {
+            if (!array_key_exists($item->key, $backup['items'])) {
                 continue;
             }
-            if ((string) $item->current !== (string) $backup[$item->key]) {
-                self::set($item, $backup[$item->key]);
-                $changed++;
+            if (!$item->matches) {
+                // Changed by hand since, unless it still has its old value (an apply that failed before reaching it).
+                $saved = $backup['items'][$item->key];
+                $current = $item->isset ? (string) $item->current : null;
+                if ($current !== ($saved === null ? null : (string) $saved)) {
+                    $result->skipped++;
+                }
+                continue;
+            }
+            self::set($item, $backup['items'][$item->key]);
+            $result->restored++;
+            if ($item->type === 'mod') {
+                $restoredmodules[] = (int) $DB->get_field('modules', 'id', ['name' => $item->name]);
+            }
+        }
+        if ($restoredmodules && $backup['cms']) {
+            $courses = [];
+            $existing = $DB->get_records_list('course_modules', 'module', $restoredmodules, '', 'id');
+            foreach ($existing as $cmid => $unused) {
+                if (isset($backup['cms'][$cmid])) {
+                    [$courseid, $visible, $visibleold] = $backup['cms'][$cmid];
+                    $DB->update_record('course_modules', (object) ['id' => $cmid, 'visible' => $visible,
+                        'visibleold' => $visibleold]);
+                    $courses[$courseid] = $courseid;
+                }
+            }
+            foreach ($courses as $courseid) {
+                rebuild_course_cache($courseid, true);
             }
         }
         unset_config(self::BACKUP_KEY, self::COMPONENT);
         unset_config(self::APPLIED_KEY, self::COMPONENT);
         self::after_change();
-        return $changed;
+        return $result;
     }
 
     /**
-     * @return array<string, mixed> item key => value before the profile was applied
+     * @return array{items: array<string, mixed>, cms: array<int, int[]>} values before the profile was applied
+     *         (null = setting was not set), and [course, visible, visibleold] of each activity of a hidden type
      */
     private static function backup(): array {
         $json = get_config(self::COMPONENT, self::BACKUP_KEY);
         $backup = $json ? json_decode($json, true) : [];
-        return is_array($backup) ? $backup : [];
+        $backup = is_array($backup) ? $backup : [];
+        return ['items' => $backup['items'] ?? [], 'cms' => $backup['cms'] ?? []];
+    }
+
+    private static function save_backup(array $backup): void {
+        set_config(self::BACKUP_KEY, json_encode($backup), self::COMPONENT);
     }
 
     private static function item(string $type, string $name, $target): ?stdClass {
-        $current = self::current($type, $name);
-        if ($current === null) {
-            return null;
+        if ($type === 'setting') {
+            $value = self::setting_value($name);
+            $isset = $value !== null;
+            $current = $value ?? '';
+        } else {
+            $current = self::plugin_enabled($type, $name);
+            if ($current === null) {
+                return null;
+            }
+            $isset = true;
         }
         return (object) [
             'key' => $type . ':' . $name,
             'type' => $type,
             'name' => $name,
             'current' => $current,
+            'isset' => $isset,
             'target' => $target,
             'matches' => (string) $current === (string) $target,
         ];
     }
 
     /**
-     * @return mixed|null current value; null when the plugin is not installed
+     * @return int|null 1 enabled, 0 disabled, null when the plugin is not installed
      */
-    private static function current(string $type, string $name) {
-        global $DB, $CFG;
+    private static function plugin_enabled(string $type, string $name): ?int {
+        global $DB;
         switch ($type) {
             case 'mod':
                 $visible = $DB->get_field('modules', 'visible', ['name' => $name]);
@@ -175,17 +230,27 @@ class site_profile {
                     return null;
                 }
                 return get_config('question', $name . '_disabled') ? 0 : 1;
-            case 'setting':
-                [$plugin, $setting] = self::split_setting($name);
-                if ($plugin === '') {
-                    return isset($CFG->$setting) ? $CFG->$setting : '';
-                }
-                $value = get_config($plugin, $setting);
-                return $value === false ? '' : $value;
         }
         return null;
     }
 
+    /**
+     * @return string|null value of a setting ("plugin/name" or a core name); null when it is not set
+     */
+    private static function setting_value(string $name): ?string {
+        global $CFG;
+        [$plugin, $setting] = self::split_setting($name);
+        if ($plugin === '') {
+            return isset($CFG->$setting) ? (string) $CFG->$setting : null;
+        }
+        $value = get_config($plugin, $setting);
+        return $value === false ? null : (string) $value;
+    }
+
+    /**
+     * @param stdClass $item
+     * @param mixed $value null unsets a setting
+     */
     private static function set(stdClass $item, $value): void {
         switch ($item->type) {
             case 'mod':
@@ -196,9 +261,14 @@ class site_profile {
                 return;
             case 'setting':
                 [$plugin, $setting] = self::split_setting($item->name);
-                $old = self::current('setting', $item->name);
-                set_config($setting, $value, $plugin === '' ? null : $plugin);
-                add_to_config_log($setting, $old, $value, $plugin === '' ? null : $plugin);
+                $plugin = $plugin === '' ? null : $plugin;
+                $old = self::setting_value($item->name);
+                if ($value === null) {
+                    unset_config($setting, $plugin);
+                } else {
+                    set_config($setting, $value, $plugin);
+                }
+                add_to_config_log($setting, $old, $value, $plugin);
                 return;
         }
     }
