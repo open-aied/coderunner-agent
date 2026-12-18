@@ -46,6 +46,17 @@ per-student drill-down.
 
 ![Instructor Dashboard](figures/dashboard.png)
 
+## Teaching Console
+
+Teachers and admins start from one navigation page, **CodeRunner console** in the top
+navigation (`/local/coderunner_agent/console.php`). It has a course switcher, service status
+(Jobe, Agent API, LTI) and fixed-size tiles with a few counts and links to Moodle's own pages
+for the selected course: questions, quizzes, grades, the Agent panel switch and the connection
+to the university Moodle. Admins also get tiles for the site tools and a reversible
+**CodeRunner site profile**, which hides the Moodle features a judging site does not use and
+makes the console the start page (`CRA_SITE_PROFILE=coderunner` in `.env` applies it on
+first start). See [docs/console.md](docs/console.md).
+
 ## Quick Start
 
 **Prerequisites:** Docker & Docker Compose, Git, Python 3, and an OpenAI API key.
@@ -166,9 +177,9 @@ coderunner-agent/
 │   ├── amd/src/agent_panel.js      # Phase/strategy UI, rating, auto-detect
 │   └── styles/agent_panel.css
 ├── plugins/
-│   └── local_coderunner_agent/     # Moodle local plugin (dashboard + API proxy)
+│   └── local_coderunner_agent/     # Moodle local plugin (teaching console, dashboard, API proxy, LTI)
 ├── deploy/                         # Apache reverse-proxy config
-├── docs/                           # LTI 1.3 spec, architecture, demo script, teacher guide
+├── docs/                           # Teaching console, LTI 1.3 spec, architecture, demo script, teacher guide
 ├── figures/                        # Architecture & UI figures
 ├── moodle/                         # Moodle Docker build context
 ├── docker-compose.yml              # Container orchestration (env-driven)

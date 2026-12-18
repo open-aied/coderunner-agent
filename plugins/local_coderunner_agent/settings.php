@@ -47,6 +47,14 @@ if ($hassiteconfig) {
         'moodle/site:config'
     ));
 
+    // CodeRunner site profile (site_profile.php, docs/console.md).
+    $ADMIN->add('localplugins', new admin_externalpage(
+        'local_coderunner_agent_siteprofile',
+        get_string('console_profile', 'local_coderunner_agent'),
+        new moodle_url('/local/coderunner_agent/site_profile.php'),
+        'moodle/site:config'
+    ));
+
     $ADMIN->add('reports', new admin_externalpage(
         'local_coderunner_agent_dashboard',
         get_string('dashboard', 'local_coderunner_agent'),

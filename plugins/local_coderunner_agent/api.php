@@ -10,6 +10,7 @@ require_once(__DIR__ . '/../../config.php');
 require_once(__DIR__ . '/lib.php');
 
 use local_coderunner_agent\agent_api;
+use local_coderunner_agent\course_settings;
 use local_coderunner_agent\identity_enricher;
 use local_coderunner_agent\proxy;
 
@@ -38,6 +39,9 @@ if ($route === proxy::ROUTE_FEEDBACK || $route === proxy::ROUTE_RATING) {
     try {
         if ($route === proxy::ROUTE_FEEDBACK) {
             $request = proxy::build_feedback_request($client, (int) $USER->id);
+            if ($request['course_id'] !== '' && !course_settings::agent_enabled((int) $request['course_id'])) {
+                local_coderunner_agent_json_response(403, ['detail' => get_string('proxy_agentoff', 'local_coderunner_agent')]);
+            }
             if (!proxy::consume_feedback_quota((int) $USER->id)) {
                 local_coderunner_agent_json_response(429,
                     ['detail' => get_string('proxy_ratelimited', 'local_coderunner_agent')]);

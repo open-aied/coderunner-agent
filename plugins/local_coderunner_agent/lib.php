@@ -55,9 +55,19 @@ function local_coderunner_agent_export_download_filename(string $endpoint, array
 }
 
 /**
- * Add the Agent Dashboard and "Connect to the university Moodle" links to course navigation for teachers.
+ * Add the CodeRunner console, Agent Dashboard and "Connect to the university Moodle" links to course navigation for teachers.
  */
 function local_coderunner_agent_extend_navigation_course(navigation_node $navigation, stdClass $course, context_course $context) {
+    if (has_capability(\local_coderunner_agent\console\repository::MANAGE_CAPABILITY, $context)) {
+        $navigation->add(
+            get_string('console', 'local_coderunner_agent'),
+            new moodle_url('/local/coderunner_agent/console.php', ['courseid' => $course->id]),
+            navigation_node::TYPE_SETTING,
+            null,
+            'coderunner_agent_console',
+            new pix_icon('i/settings', '')
+        );
+    }
     if (has_capability('local/coderunner_agent:viewdashboard', $context)) {
         $navigation->add(
             get_string('dashboard', 'local_coderunner_agent'),

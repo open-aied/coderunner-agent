@@ -36,6 +36,15 @@ class agent_api {
     }
 
     /**
+     * HTTP status of GET /health with a short timeout (0 = not reachable).
+     *
+     * @return int
+     */
+    public function health(): int {
+        return $this->request('GET', $this->base_url . '/health', null, 'application/json', 5)['status'];
+    }
+
+    /**
      * @return array{status: int, body: string, content_disposition: string}
      */
     public function post(string $endpoint, string $json_body): array {

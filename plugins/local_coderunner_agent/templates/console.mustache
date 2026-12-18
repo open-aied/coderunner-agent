@@ -1,0 +1,85 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_coderunner_agent/console
+
+    CodeRunner console (console.php): a navigation page. Service status, a course switcher and fixed-size tiles
+    that link to Moodle's own pages.
+
+    Example context (json):
+    {
+        "sesskey": "abc", "actionurl": "#", "switchurl": "#", "hascourses": true, "newcourseurl": "#",
+        "courses": [{"id": 2, "label": "Programming 1 (P1)", "selected": true}],
+        "course": {"id": 2, "fullname": "Programming 1", "hidden": false, "tiles": [
+            {"key": "questions", "icon": "i/questions", "iconcomponent": "core", "title": "Questions",
+             "hasfigure": true, "figure": 50, "figurelabel": "CodeRunner questions", "figurestat": "",
+             "note": "", "badge": "", "badgeon": false, "toggle": null,
+             "links": [{"label": "Question bank", "url": "#", "primary": true}]}
+        ]},
+        "sitetiles": [], "hassitetiles": false
+    }
+}}
+<div class="cra-console">
+
+    <div class="cra-console-bar">
+        {{#hascourses}}
+            <form method="get" action="{{switchurl}}" class="cra-course-switch" data-region="cra-course-switch">
+                <label for="cra-course-select" class="mb-0">{{#str}}course{{/str}}</label>
+                <select id="cra-course-select" name="courseid" class="form-select custom-select">
+                    {{#courses}}<option value="{{id}}"{{#selected}} selected{{/selected}}>{{label}}</option>{{/courses}}
+                </select>
+                <button type="submit" class="btn btn-secondary" data-region="cra-course-go">{{#str}}go{{/str}}</button>
+            </form>
+        {{/hascourses}}
+        {{#newcourseurl}}
+            <a class="btn btn-outline-primary" href="{{newcourseurl}}">{{#str}}console_newcourse, local_coderunner_agent{{/str}}</a>
+        {{/newcourseurl}}
+        <div class="cra-console-status" aria-label="{{#str}}console_services, local_coderunner_agent{{/str}}">
+            <span class="cra-status-pill" data-service="jobe" data-state="loading">
+                <span class="cra-status-dot" aria-hidden="true"></span>{{#str}}console_service_jobe, local_coderunner_agent{{/str}}
+                <span class="cra-status-state">{{#str}}console_state_loading, local_coderunner_agent{{/str}}</span>
+            </span>
+            <span class="cra-status-pill" data-service="agent" data-state="loading">
+                <span class="cra-status-dot" aria-hidden="true"></span>{{#str}}console_service_agent, local_coderunner_agent{{/str}}
+                <span class="cra-status-state">{{#str}}console_state_loading, local_coderunner_agent{{/str}}</span>
+            </span>
+            <span class="cra-status-pill" data-service="lti" data-state="loading">
+                <span class="cra-status-dot" aria-hidden="true"></span>{{#str}}console_service_lti, local_coderunner_agent{{/str}}
+                <span class="cra-status-state">{{#str}}console_state_loading, local_coderunner_agent{{/str}}</span>
+            </span>
+        </div>
+    </div>
+
+    {{#course}}
+        <h2 class="cra-console-heading">{{fullname}}
+            {{#hidden}}<span class="badge bg-secondary align-middle">{{#str}}console_hidden, local_coderunner_agent{{/str}}</span>{{/hidden}}
+        </h2>
+        <div class="cra-tiles">
+            {{#tiles}}{{> local_coderunner_agent/console_tile }}{{/tiles}}
+        </div>
+    {{/course}}
+    {{^course}}
+        <p class="cra-console-empty">{{#str}}console_nocourse_intro, local_coderunner_agent{{/str}}</p>
+    {{/course}}
+
+    {{#hassitetiles}}
+        <h2 class="cra-console-heading">{{#str}}console_sitetools, local_coderunner_agent{{/str}}</h2>
+        <div class="cra-tiles">
+            {{#sitetiles}}{{> local_coderunner_agent/console_tile }}{{/sitetiles}}
+        </div>
+    {{/hassitetiles}}
+</div>

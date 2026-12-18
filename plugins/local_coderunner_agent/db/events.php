@@ -11,4 +11,9 @@ $observers = [
         'eventname' => '\core\event\user_deleted',
         'callback' => '\local_coderunner_agent\lti\identity_observer::user_deleted',
     ],
+    // Forget the course's console switches (Agent panel on/off).
+    [
+        'eventname' => '\core\event\course_deleted',
+        'callback' => '\local_coderunner_agent\course_settings::course_deleted',
+    ],
 ];

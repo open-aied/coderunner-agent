@@ -171,6 +171,24 @@ CSPEOF
     echo "[moodle] LTI enabled: auth_lti + enrol_lti on, official Moodle: ${origins:-none}"
 }
 
+# ── CodeRunner site profile (docs/console.md) ─────────────────────────────────
+# CRA_SITE_PROFILE=coderunner hides the parts of Moodle a CodeRunner site does not use and
+# makes the CodeRunner console the start page. Applied only once: what an admin changes or
+# undoes afterwards (console or cli/site_profile.php --revert) is kept on later restarts.
+configure_site_profile() {
+    [ -f "${MOODLE_DIR}/admin/cli/cfg.php" ] || return 0
+    case "${CRA_SITE_PROFILE:-}" in
+        "") return 0 ;;
+        coderunner) ;;
+        *) echo "[moodle] WARNING unknown CRA_SITE_PROFILE '${CRA_SITE_PROFILE}' (expected: coderunner); ignored."; return 0 ;;
+    esac
+    if [ -n "$(php "${MOODLE_DIR}/admin/cli/cfg.php" --component=local_coderunner_agent --name=siteprofile_seeded 2>/dev/null || true)" ]; then
+        return 0
+    fi
+    su -s /bin/sh www-data -c "php '${MOODLE_DIR}/local/coderunner_agent/cli/site_profile.php' --apply" || return 0
+    php "${MOODLE_DIR}/admin/cli/cfg.php" --component=local_coderunner_agent --name=siteprofile_seeded --set="$(date +%s)" >/dev/null
+}
+
 # ── Inject agent config into config.php (once, before require_once) ───────────
 # Only runs if the marker is missing. To re-inject (e.g. after changing env vars),
 # remove the "CODERUNNER_AGENT_URL" line from config.php and restart the container.
@@ -274,6 +292,7 @@ configure_moodle_timezone
 configure_session_cookie
 configure_agent_secret
 configure_lti
+configure_site_profile
 
 # ── Cron (every minute) + nightly cron-log truncation ───────────────────────
 # cron.d uses a minimal PATH (/usr/bin:/bin); PHP from the image lives in /usr/local/bin,

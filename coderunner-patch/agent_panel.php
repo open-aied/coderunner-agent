@@ -32,6 +32,12 @@ function coderunner_agent_panel(
         return '';
     }
 
+    // Teachers can turn the panel off for a course on the CodeRunner console (local_coderunner_agent).
+    if (class_exists('\\local_coderunner_agent\\course_settings')
+            && !\local_coderunner_agent\course_settings::agent_enabled((int) ($PAGE->course->id ?? 0))) {
+        return '';
+    }
+
     // The panel talks to Moodle only; Moodle forwards to the Agent API with the shared
     // secret and fills in who/which course/which question itself (docs/lti-1.3-integration.md §6.4).
     $proxy_url = (new moodle_url('/local/coderunner_agent/api.php'))->out(false);
