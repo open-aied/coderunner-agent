@@ -25,29 +25,24 @@ function coderunner_agent_panel(
     $options,
     $PAGE
 ): string {
-    global $USER, $COURSE, $CFG;
+    global $USER;
 
     // Do not show the agent panel after "submit all and finish" (review mode).
     if (!empty($options->readonly)) {
         return '';
     }
 
-    // Agent backend URL — set via Admin > Site administration > Plugins >
-    // Local plugins > CodeRunner Agent > Settings, or fall back to env/config.
-    $agent_url = get_config('local_coderunner_agent', 'agent_url');
-    if (empty($agent_url)) {
-        $agent_url = defined('CODERUNNER_AGENT_URL')
-            ? CODERUNNER_AGENT_URL
-            : 'http://localhost:8001';
+    // Teachers can turn the panel off for a course on the CodeRunner console (local_coderunner_agent).
+    if (class_exists('\\local_coderunner_agent\\course_settings')
+            && !\local_coderunner_agent\course_settings::agent_enabled((int) ($PAGE->course->id ?? 0))) {
+        return '';
     }
 
+    // The panel talks to Moodle only; Moodle forwards to the Agent API with the shared
+    // secret and fills in who/which course/which question itself (docs/lti-1.3-integration.md §6.4).
+    $proxy_url = (new moodle_url('/local/coderunner_agent/api.php'))->out(false);
+
     $question     = $qa->get_question();
-    $question_id  = $question->id ?? '';
-    $exercise_label = $question->name ?? '';
-    $question_text = strip_tags($question->questiontext ?? '');
-    $user_id      = $USER->id ?? 'anonymous';
-    $course_id    = $COURSE->id ?? '';
-    $session_key  = 'student-question:' . $user_id . ':' . $question_id;
     $preferred_language = '';
     if (!empty($USER->lang)) {
         $preferred_language = $USER->lang;
@@ -92,13 +87,9 @@ function coderunner_agent_panel(
     $PAGE->requires->js_call_amd('qtype_coderunner/agent_panel', 'init', [
         [
             'panelId'      => $panel_id,
-            'agentUrl'     => $agent_url,
-            'userId'       => (string) $user_id,
-            'courseId'     => (string) $course_id,
-            'exerciseId'    => (string) $question_id,
-            'exerciseLabel' => (string) $exercise_label,
-            'sessionKey'    => (string) $session_key,
-            'questionText' => $question_text,
+            'proxyUrl'     => $proxy_url,
+            'qubaId'       => (int) $qa->get_usage_id(),
+            'slot'         => (int) $qa->get_slot(),
             'lockedPhase'  => $locked_phase,
             'preferredLanguage' => (string) $preferred_language,
         ]

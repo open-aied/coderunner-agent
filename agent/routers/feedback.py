@@ -95,7 +95,7 @@ async def phases():
 
 @router.patch("/interactions/{interaction_id}/rating", response_model=RatingResponse)
 async def rate_interaction(interaction_id: int, req: RatingRequest):
-    found = await update_rating(interaction_id, req.rating)
+    found = await update_rating(interaction_id, req.rating, req.user_id)
     if not found:
         raise HTTPException(status_code=404, detail="Interaction not found")
     return RatingResponse(interaction_id=interaction_id, rating=req.rating)

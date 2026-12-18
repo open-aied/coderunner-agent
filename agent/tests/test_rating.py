@@ -139,3 +139,39 @@ async def test_patch_rating_404(client):
         "/api/v1/interactions/99999/rating", json={"rating": "up"}
     )
     assert resp.status_code == 404
+
+
+# ── Ownership (Moodle proxy sends the logged-in user's id) ──────────────────
+
+
+@pytest.mark.asyncio
+async def test_update_rating_with_matching_user():
+    iid = await _seed_one()
+    assert await update_rating(iid, "up", user_id="s1") is True
+
+
+@pytest.mark.asyncio
+async def test_update_rating_rejects_other_user():
+    iid = await _seed_one()
+    assert await update_rating(iid, "up", user_id="s2") is False
+    async with aiosqlite.connect(DB_PATH) as db:
+        row = await db.execute_fetchall("SELECT rating FROM interactions WHERE id = ?", [iid])
+    assert row[0][0] is None
+
+
+@pytest.mark.asyncio
+async def test_patch_rating_other_user_returns_404():
+    from main import app
+
+    iid = await _seed_one()
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        resp = await client.patch(
+            f"/api/v1/interactions/{iid}/rating", json={"rating": "down", "user_id": "s2"}
+        )
+        assert resp.status_code == 404
+        resp = await client.patch(
+            f"/api/v1/interactions/{iid}/rating", json={"rating": "down", "user_id": "s1"}
+        )
+        assert resp.status_code == 200
+        assert resp.json() == {"interaction_id": iid, "rating": "down"}

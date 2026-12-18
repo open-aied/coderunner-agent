@@ -17,3 +17,6 @@ plugins/qbehaviour/
 agent/data/
 data/
 node_modules/
+
+# LTI dev test bed (scripts/lti-dev.sh): platform code tree + generated test credentials
+.lti-dev/

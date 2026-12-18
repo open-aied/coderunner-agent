@@ -77,16 +77,13 @@ $CFG->jsrev   = -1;
 ```
 Moodle will then serve the un-minified `amd/src/agent_panel.js` directly.
 
-### 5. Set Agent URL
+### 5. Agent API access
 
-In Moodle Admin:
-- Site administration → Plugins → Question types → CodeRunner → Settings
-- Set **Agent URL** to `http://localhost:8001` (or Docker service name if on same network)
-
-Or add to `config.php`:
-```php
-define('CODERUNNER_AGENT_URL', 'http://localhost:8001');
-```
+The panel never calls the Agent API from the browser. It posts to Moodle's proxy
+`/local/coderunner_agent/api.php` (plugin `local_coderunner_agent`), which calls the Agent
+API at `http://cra-agent:8001` with the shared secret `AGENT_SHARED_SECRET`. Nothing needs
+to be set here; the plugin setting `local_coderunner_agent/agent_url` overrides the address
+if the Agent API runs elsewhere.
 
 ### 6. Purge caches
 

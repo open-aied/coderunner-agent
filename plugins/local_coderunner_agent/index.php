@@ -115,7 +115,7 @@ echo $OUTPUT->header();
     <div class="cra-student-section mb-4 p-3">
         <div class="cra-student-header mb-3">
             <h4><?php echo get_string('studentactivity', 'local_coderunner_agent'); ?></h4>
-            <input type="text" id="cra-student-search" class="form-control" placeholder="<?php echo get_string('student', 'local_coderunner_agent'); ?>...">
+            <input type="text" id="cra-student-search" class="form-control" placeholder="<?php echo get_string('studentsearch', 'local_coderunner_agent'); ?>">
         </div>
         <table class="table table-striped" id="cra-student-table">
             <thead>

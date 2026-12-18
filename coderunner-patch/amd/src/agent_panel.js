@@ -266,7 +266,15 @@ define([], function() {
         }
     }
 
-    function attachRatingHandlers(ratingRow, interactionId, agentUrl) {
+    /**
+     * URL of the Moodle proxy for an Agent API endpoint. Writes need the sesskey.
+     */
+    function proxyEndpoint(proxyUrl, endpoint) {
+        return proxyUrl + '?endpoint=' + encodeURIComponent(endpoint) +
+            '&sesskey=' + encodeURIComponent(window.M && M.cfg ? M.cfg.sesskey : '');
+    }
+
+    function attachRatingHandlers(ratingRow, interactionId, proxyUrl) {
         var currentRating = null;
         var buttons = ratingRow.querySelectorAll('.cra-rate-btn');
         for (var i = 0; i < buttons.length; i++) {
@@ -286,7 +294,7 @@ define([], function() {
                         }
                     }
                     var xhr = new XMLHttpRequest();
-                    xhr.open('PATCH', agentUrl + '/api/v1/interactions/' + interactionId + '/rating', true);
+                    xhr.open('PATCH', proxyEndpoint(proxyUrl, '/api/v1/interactions/' + interactionId + '/rating'), true);
                     xhr.setRequestHeader('Content-Type', 'application/json');
                     xhr.send(JSON.stringify({rating: newRating}));
                 });
@@ -297,13 +305,9 @@ define([], function() {
     return {
         init: function(config) {
             var panelId = config.panelId;
-            var agentUrl = config.agentUrl;
-            var userId = config.userId;
-            var courseId = config.courseId;
-            var exerciseId = config.exerciseId;
-            var exerciseLabel = config.exerciseLabel || '';
-            var sessionKey = config.sessionKey || '';
-            var questionText = config.questionText;
+            var proxyUrl = config.proxyUrl;
+            var qubaId = config.qubaId;
+            var slot = config.slot;
             var lockedPhase = config.lockedPhase || '';
             var preferredLanguage = config.preferredLanguage || '';
             var manualPhaseOverride = false;
@@ -384,7 +388,7 @@ define([], function() {
                 responseEl.innerHTML = '<em>Generating feedback\u2026</em>';
 
                 var xhr = new XMLHttpRequest();
-                xhr.open('POST', agentUrl + '/api/v1/feedback', true);
+                xhr.open('POST', proxyEndpoint(proxyUrl, '/api/v1/feedback'), true);
                 xhr.setRequestHeader('Content-Type', 'application/json');
                 xhr.onreadystatechange = function() {
                     if (xhr.readyState !== 4) {
@@ -407,7 +411,7 @@ define([], function() {
                                 '<button type="button" class="cra-rate-btn" data-value="up" title="\u6709\u5E2E\u52A9">\uD83D\uDC4D</button>' +
                                 '<button type="button" class="cra-rate-btn" data-value="down" title="\u6CA1\u5E2E\u52A9">\uD83D\uDC4E</button>';
                             responseEl.appendChild(ratingRow);
-                            attachRatingHandlers(ratingRow, interactionId, agentUrl);
+                            attachRatingHandlers(ratingRow, interactionId, proxyUrl);
                         } catch (e) {
                             responseEl.innerHTML = '<span class="cra-error">Error: Invalid response</span>';
                         }
@@ -422,19 +426,15 @@ define([], function() {
                         responseEl.innerHTML = '<span class="cra-error">Error: ' + msg + '</span>';
                     }
                 };
+                // User, course and question are decided by Moodle from the attempt.
                 xhr.send(JSON.stringify({
-                    user_id: userId,
-                    course_id: courseId,
-                    exercise_id: exerciseId,
-                    exercise_label: exerciseLabel,
-                    session_key: sessionKey,
-                    question_text: questionText,
+                    qubaid: qubaId,
+                    slot: slot,
                     student_code: studentCode,
                     test_results: testResults,
                     srl_phase: phase,
                     strategy: strategy,
                     preferred_language: preferredLanguage,
-                    custom_question: '',
                 }));
             });
         }
