@@ -15,6 +15,8 @@ This guide is for teachers. After you connect, students click an activity in the
 
 **Connection**: the link between a course on the judging site and a course on the university Moodle. You create it on the judging site. One university course has one connection. If one judging-site course must serve two university courses (for example, two classes), create two connections.
 
+**CodeRunner Portal**: the teachers' start page, in the judging site's top navigation. It shows whether the site's services are working and gathers the links for the selected course: questions, quizzes, grades, the AI learning assistant switch and the connection to the university Moodle.
+
 ## 1.2 How students get in
 
 1. A student clicks the activity in the university Moodle course. The browser opens a new window with the home page of this course on the judging site. The student then chooses the quiz to work on.
