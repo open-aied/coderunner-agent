@@ -2,7 +2,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $callbacks = [
-    // "CodeRunner console" in the top navigation for teachers and admins.
+    // "CodeRunner Portal" in the top navigation for teachers and admins.
     [
         'hook' => \core\hook\navigation\primary_extend::class,
         'callback' => [\local_coderunner_agent\hook_callbacks::class, 'primary_extend'],

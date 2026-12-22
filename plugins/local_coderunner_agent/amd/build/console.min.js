@@ -1,5 +1,5 @@
 /**
- * CodeRunner console (console.php): service status, the Agent figure of the selected course, course switcher.
+ * CodeRunner Portal (console.php): service status, the Agent figure of the selected course, course switcher.
  *
  * @module     local_coderunner_agent/console
  * @copyright  2026 CodeRunner Agent

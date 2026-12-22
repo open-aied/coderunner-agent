@@ -48,7 +48,7 @@ per-student drill-down.
 
 ## Teaching Console
 
-Teachers and admins start from one navigation page, **CodeRunner Agent** in the top
+Teachers and admins start from one navigation page, **CodeRunner Portal** in the top
 navigation (`/local/coderunner_agent/console.php`). It has a course switcher, service status
 (Jobe, Agent API, LTI) and fixed-size tiles with a few counts and links to Moodle's own pages
 for the selected course: questions, quizzes, grades, the Agent panel switch and the connection

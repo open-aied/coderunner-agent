@@ -55,7 +55,7 @@ function local_coderunner_agent_export_download_filename(string $endpoint, array
 }
 
 /**
- * Add the CodeRunner console, Agent Dashboard and "Connect to the university Moodle" links to course navigation for teachers.
+ * Add the CodeRunner Portal, Agent Dashboard and "Connect to the university Moodle" links to course navigation for teachers.
  */
 function local_coderunner_agent_extend_navigation_course(navigation_node $navigation, stdClass $course, context_course $context) {
     if (has_capability(\local_coderunner_agent\console\repository::MANAGE_CAPABILITY, $context)) {

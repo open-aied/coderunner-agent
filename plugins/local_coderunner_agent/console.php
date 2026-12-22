@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * CodeRunner console: the starting point for teachers and administrators. A navigation page: service status,
+ * CodeRunner Portal: the starting point for teachers and administrators. A navigation page: service status,
  * a course switcher, and tiles that link to Moodle's own pages for the selected course (questions, quizzes,
  * grades, Agent, university Moodle) and to the site tools. Each tile shows at most a few figures, so the page
  * keeps its size however many questions or quizzes a course has. docs/console.md.

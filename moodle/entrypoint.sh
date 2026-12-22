@@ -173,7 +173,7 @@ CSPEOF
 
 # ── CodeRunner site profile (docs/console.md) ─────────────────────────────────
 # CRA_SITE_PROFILE=coderunner hides the parts of Moodle a CodeRunner site does not use and
-# makes the CodeRunner console the start page. Applied only once: what an admin changes or
+# makes the CodeRunner Portal the start page. Applied only once: what an admin changes or
 # undoes afterwards (console or cli/site_profile.php --revert) is kept on later restarts.
 configure_site_profile() {
     [ -f "${MOODLE_DIR}/admin/cli/cfg.php" ] || return 0

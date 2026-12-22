@@ -28,7 +28,7 @@ class provider implements
         \core_privacy\local\request\core_userlist_provider,
         \core_privacy\local\request\user_preference_provider {
 
-    /** User preference: the course last opened on the CodeRunner console (console.php). */
+    /** User preference: the course last opened on the CodeRunner Portal (console.php). */
     public const PREF_CONSOLE_COURSE = 'local_coderunner_agent_console_course';
 
     public static function get_metadata(collection $collection): collection {
