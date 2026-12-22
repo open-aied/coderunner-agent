@@ -1,146 +1,157 @@
-# 教师指南：把代码评测课程接入大学 Moodle（LTI 1.3）
+# Teacher guide: connecting a judging-site course to the university Moodle
 
-本指南面向教师。按下面的步骤操作后，学生在大学 Moodle 的课程里点一下活动，就能进入代码评测 Moodle（下称“评测站”）的课程，不需要另外的账号和密码。
+English | [日本語](lti-teacher-guide-ja.md) | [简体中文](lti-teacher-guide-zh.md)
 
-整个过程不需要大学 Moodle 的站点管理员，也不需要评测站的运维人员。技术细节见 [lti-1.3-integration.md](lti-1.3-integration.md) §6.6 和 §8。
+This guide is for teachers. After you connect, students click an activity in their course on the university Moodle and go straight into the course on the code-judging Moodle (called "the judging site" below). They need no separate username or password. Teachers set up the connection themselves. You do not need the university Moodle administrator.
 
-## 1. 开始之前
+# Part 1: Understanding the judging site
 
-| 需要 | 说明 |
-|---|---|
-| 评测站中你的课程 | 你在这门课中是 **Teacher（editingteacher）**。课程里已经有要让学生做的测验 |
-| 大学 Moodle 中你的课程 | 你在这门课中是教师，能在课程里添加 LTI 外部工具 |
-| 评测站已开启 LTI | 由评测站管理员完成。如果课程的 **More** 菜单里没有 **Connect to the university Moodle**，请联系管理员 |
+## 1. What each site does
 
-评测站上的操作和大学 Moodle 上的操作可以由两位老师分担，但最方便的是同一位老师在两个浏览器标签页中对照完成，大约需要 10 分钟。
-
-**一个连接对应大学课程中的一个工具。** 同一门评测站课程要接入大学的两个班（两个大学课程）时，建两个连接。
-
-评测站页面目前是英文界面，下文给出页面上的英文名称。大学 Moodle 的表单项给出日文名称，与评测站页面上的填写清单一致。
-
-## 2. 在评测站开始连接
-
-1. 登录评测站，进入你的课程。
-2. 打开 **More → Connect to the university Moodle**。
-3. 点 **Start a new connection**。不需要取名，连接的名称固定为 `CodeRunner`。
-
-页面进入这个连接的向导，标题旁显示 **Not finished**。向导只有两步：**Step 1** 在大学 Moodle 中添加工具，**Step 2** 把保存好的工具填回评测站。
-
-## 3. Step 1：在大学 Moodle 中添加工具
-
-### 3.1 确认课程已发布
-
-学生点击大学 Moodle 中的活动后，总是进入评测站这门课程的首页，再自己选择要做的测验。教师从这里进入时也可以使用 Agent 看板。**Step 1** 的第一行写着学生会到达的课程首页地址。
-
-如果下面出现黄色提示 “This course is not published as an LTI tool yet”，说明课程还没有发布为 LTI 资源，清单中的“カスタムパラメータ”一行是空的。点提示中的 **Publish the course with the recommended settings**，评测站会用推荐设置发布课程（学生自动创建账号并选课；教师第一次进入时可以选择关联已有账号）。如果你没有管理选课方式的权限，提示中不会有按钮，请联系课程管理员或评测站管理员。
-
-### 3.2 在大学 Moodle 中添加课程级工具
-
-1. 在另一个标签页打开大学 Moodle 的课程。
-2. 打开 **More → LTI External tools**，点 **Add tool**（日文界面中为对应的菜单项）。
-3. 对照评测站 **Step 1** 中的表格逐项填写。每一行都有 **Copy to clipboard** 按钮。标有 **change the default** 的行需要改掉默认值，最容易漏：
-
-| 大学 Moodle 中的表单项 | 填写 |
-|---|---|
-| ツール名 | 清单中的名称 `CodeRunner`（只是大学 Moodle 中显示的名字，可以改成学生容易看懂的名字） |
-| ツールURL | 复制清单中的值（`…/enrol/lti/launch.php`） |
-| LTIバージョン | **LTI 1.3** |
-| 公開鍵タイプ | **RSAキー**（默认是“キーセットURL”，必须改） |
-| 公開鍵 | 复制清单中的整段公钥，包括 `-----BEGIN PUBLIC KEY-----` 和 `-----END PUBLIC KEY-----` 两行 |
-| ログイン開始URL | 复制清单中的值 |
-| リダイレクトURI | 复制清单中的值（与ツールURL相同） |
-| カスタムパラメータ | 复制清单中的 `id=…` |
-| デフォルト起動コンテナ | **新しいウィンドウ** |
-| ランチャ名をツールと共有する | **常に**（在“プライバシー”部分） |
-| ランチャのメールをツールと共有する | **常に** |
-
-表中没有的项（包括“サービス”部分的成绩和名单服务）都保持默认。最后点保存。
-
-为什么选“新しいウィンドウ”：评测站不允许被嵌入到其他网站的页面中，选嵌入方式时学生只会看到空白或“拒绝连接”。新窗口没有这个问题。
-
-## 4. Step 2：把保存好的工具填回评测站
-
-大学 Moodle 在保存之后才生成“クライアントID”，所以需要回到工具的编辑页去取：
-
-1. 在大学 Moodle 的 **LTI External tools** 列表中，点刚保存的工具的编辑按钮。
-2. 复制浏览器地址栏中的**完整网址**，它以 `coursetooledit.php?course=…&typeid=…` 结尾。
-3. 复制页面上的 **クライアントID**。
-4. 回到评测站的向导，在 **Step 2** 中粘贴这两项，点 **Complete the connection**。
-
-评测站会马上试着取得大学 Moodle 的公钥。成功时标题旁变为 **Connected**，页面上方出现状态卡片。
-
-## 5. 在大学 Moodle 中添加活动，开始使用
-
-在大学 Moodle 课程中打开编辑模式，添加活动，选择刚才的工具（活动名称可以自由填写，例如“プログラミング演習”）。保存后自己点一次试试：会打开一个新窗口，进入评测站的课程首页。
-
-大学课程中通常只需要一个这样的活动。放多个活动时，它们都进入同一个课程首页。不需要点活动设置中的 **Select content**：工具没有开启这项功能。
-
-**成绩不回传。** 学生的测验成绩只保存在评测站，不会写入大学 Moodle 的成绩簿。活动设置中的 “Accept grades from the tool” 保持不勾选。需要成绩时，在评测站课程的成绩簿中查看或导出。
-
-## 6. 学生会看到什么
-
-1. 在大学 Moodle 中点击活动，浏览器打开新窗口。
-2. **第一次**：评测站自动创建账号，选入课程，直接显示课程首页。不需要注册或输入密码。
-3. **以后**：每次都识别为同一个账号。姓名、邮箱、学号会按大学 Moodle 的最新信息更新。
-
-评测站的教师看板和导出数据中，学生显示为姓名和学号。
-
-学生如果直接打开评测站的网址，会看到登录页。请让学生**始终从大学 Moodle 的活动进入**。
-
-### 6.1 学生常见问题
-
-下表的“怎么办”一栏可以直接转告学生。
-
-| 学生遇到的情况 | 原因 | 怎么办 |
+| | The judging site | The university Moodle |
 |---|---|---|
-| 点击活动后没有打开新窗口 | 浏览器拦截了弹出窗口 | 大学 Moodle 页面上会显示 “Your activity has opened in a new window”，点下面的 **Open in new window** 链接；或者在浏览器中允许大学 Moodle 打开弹出窗口 |
-| 评测站显示登录页，要求输入用户名和密码 | 从大学进入的账号**没有密码**，无法在登录页登录。通常是直接打开了评测站的网址或书签，或者长时间不操作后登录已过期 | 关掉这个窗口，回到大学 Moodle 再点一次活动。不要把评测站的页面存成书签 |
-| 测验做到一半关掉了窗口，或者登录过期了 | 测验的作答保存在评测站的账号中 | 从大学 Moodle 的活动重新进入，打开同一个测验继续上次的作答。已经点过 **Check** 或翻过页的作答都已保存；还没提交的输入可能丢失。有时间限制的测验，关闭窗口期间计时**不会暂停** |
-| 页面上显示的姓名、邮箱或学号不对 | 这些信息来自大学 Moodle，每次进入时更新 | 先在大学 Moodle 中更正（或联系大学 Moodle 的管理员），然后从活动再进入一次 |
-| 以前在评测站有自己的账号，现在看不到以前的作答记录 | 从大学进入时使用的是另一个新账号，以前的记录留在旧账号下，不会自动合并 | 联系教师。教师在评测站中仍能看到旧账号的记录 |
-| 进入后提示测验还不能作答或已经关闭 | 评测站测验自身的开放时间、截止时间和访问限制同样有效 | 联系教师，由教师检查评测站中测验的设置 |
-| 大学成绩簿中没有评测站测验的分数 | 评测站的成绩不回传到大学 Moodle（§5） | 在评测站的测验页面查看自己的成绩。成绩以评测站为准 |
-| AI 学习助手提示 “Too many requests. Wait a minute and try again.” | 1 分钟内请求次数过多（默认每分钟 10 次） | 等一分钟再试 |
-| AI 学习助手提示 “Your session has expired. Reload the page and try again.” | 页面打开太久，登录状态已更新 | 刷新页面。仍然出现时，回到大学 Moodle 再点一次活动 |
-| 在公用电脑上用完后，下一个人打开评测站看到了我的账号 | 评测站的登录状态还留在浏览器中 | 用完后在评测站右上角的用户菜单中点 **Log out**，或关闭整个浏览器。下一个人从大学 Moodle 的活动进入时，评测站会切换为他自己的账号 |
+| What it holds | Programming questions, quizzes, grades, the AI learning assistant | One activity that leads into the judging site |
+| Who maintains it | You write questions, open quizzes and check grades in your course on the judging site | You add a tool and an activity to your university course once. After that, you do not need to touch it |
 
-从大学 Moodle 的不同活动、不同连接进入，只要是同一个大学账号，在评测站都是同一个账号，作答记录不会分开。
+**Connection**: the link between a course on the judging site and a course on the university Moodle. You create it on the judging site. One university course has one connection. If one judging-site course must serve two university courses (for example, two classes), create two connections.
 
-## 7. 教师从大学 Moodle 进入
+## 2. How students get in
 
-教师第一次从大学 Moodle 进入时，评测站会问是否已有账号：
+1. A student clicks the activity in the university Moodle course. The browser opens a new window with the home page of this course on the judging site. The student then chooses the quiz to work on.
+2. The **first time**, the judging site creates an account for the student and enrols them in the course automatically. No sign-up or password is needed.
+3. **After that**, the student always gets the same account, and all their answers are kept under it. Their name, email and student number are updated from the latest information in the university Moodle. Coming in from a different activity or a different connection on the university Moodle also gives the same account.
 
-- 选择已有账号并登录：以后从大学进入时就是你原来的教师账号。推荐这样做。
-- 选择新建账号：会得到一个新的账号，在这门课程中具有教师角色。
+Student accounts **have no password**. Students can only get in from the activity on the university Moodle. If they open the judging site's address or a bookmark directly, they only see the login page and cannot log in.
 
-## 8. 管理连接
+In the judging site's gradebook and Agent dashboard, students appear with their name and student number.
 
-在 **More → Connect to the university Moodle** 中可以看到这门课的所有连接，点 **Open** 查看：
+## 3. How teachers get in
 
-| 你会看到 | 含义 |
+Teachers can log in to the judging site directly, or come in from the activity on the university Moodle. The first time you come in from the university Moodle, the judging site asks whether you already have an account:
+
+- **Choose your existing account and log in (recommended)**: from then on, coming in from the university puts you in your usual teacher account.
+- **Create a new account**: you get a new account with the teacher role in this course.
+
+## 4. Grades
+
+Students' quiz grades are kept only on the judging site. They are **not written to the university Moodle gradebook**. When you need grades, view or export them in the gradebook of your course on the judging site.
+
+## 5. Interface language
+
+The judging site has English, Japanese and Simplified Chinese interfaces. Students who come in from the university Moodle see the language they use on the university Moodle (any other language is shown in English). The AI learning assistant also answers in that language. Anyone can switch it in the user menu at the top right → **Language**.
+
+This guide gives the names used in the English interface of both the judging site and the university Moodle.
+
+# Part 2: Steps
+
+## 6. Before you start
+
+- You are a **Teacher** in the course on **the judging site**, and the course already has the quizzes you want students to do.
+- You are a teacher in the course on **the university Moodle**.
+
+The easiest way is for one teacher to do both sides in two browser tabs, side by side. It takes about 10 minutes.
+
+## 7. Step 1: Create a connection on the judging site
+
+1. Log in to the judging site and go to your course.
+2. Open **More → Connect to the university Moodle**.
+3. Click **Start a new connection**.
+
+The page opens the wizard for this connection. **Not finished** appears next to the title.
+
+## 8. Step 2: Check that the course is published
+
+If the wizard shows a yellow notice "This course is not published as an LTI tool yet", click **Publish the course with the recommended settings** in the notice. If there is no yellow notice, skip this step.
+
+If the notice has no such button, you do not have permission to manage enrolment methods. Contact the judging site administrator.
+
+## 9. Step 3: Add the tool in the university Moodle
+
+1. In another tab, open the course on the university Moodle.
+2. Open **More → LTI External tools** and click **Add tool**.
+3. Fill in each field, following the checklist in **Step 1** of the judging site's wizard. Every row has a **Copy to clipboard** button. Rows marked **change the default** need a value other than the default. These are the easiest to miss:
+
+| Field in the university Moodle | What to enter |
 |---|---|
-| **Connected** | 正常 |
-| **Not finished** | 还没完成 Step 2。30 天内没完成的会被自动删除 |
-| **Key check failed** | 评测站取不到大学 Moodle 的公钥，学生无法进入。页面上会显示原因；点 **Check again** 重试，仍失败时联系评测站管理员 |
-| **Latest launch** | 最近一次从大学进入的时间和到达的页面 |
-| **Users who launched** | 通过这个连接进入过的人数 |
+| Tool name | The name in the checklist, `CodeRunner`. You can change it to a name students will understand |
+| Tool URL | Copy the value from the checklist |
+| LTI version | **LTI 1.3** |
+| Public key type | **RSA key** (the default is "Keyset URL"; you must change it) |
+| Public key | Copy the whole public key from the checklist, including `-----BEGIN PUBLIC KEY-----` at the start and `-----END PUBLIC KEY-----` at the end |
+| Initiate login URL | Copy the value from the checklist |
+| Redirection URI(s) | Copy the value from the checklist (the same as Tool URL; do not enter the Initiate login URL) |
+| Custom parameters | Copy `id=…` from the checklist |
+| Default launch container | **New window** (the judging site cannot be shown inside a university Moodle page) |
+| Share launcher's name with tool | **Always** (in the "Privacy" section) |
+| Share launcher's email with tool | **Always** |
 
-删除：在连接列表中点该连接右侧的 **⋮ → Delete**，或在连接页面底部点 **Delete this unfinished connection**（未完成的连接）/ **Delete this connection**（已完成的连接），确认后删除。删除后学生不能再通过这个工具进入，但他们在评测站的选课、账号和作答记录都会保留。删除已完成的连接后，请同时在大学 Moodle 的 **More → LTI External tools** 中删除对应的工具，否则学生点活动会看到错误。删错了也可以恢复：先不要删大学 Moodle 中的工具，在评测站新建一个连接，把大学工具的“ログイン開始URL”改成新清单中的值并保存，再在 Step 2 填入原来的编辑页网址和クライアントID。学生仍是原来的账号。
+4. Save.
 
-学期结束后不需要删除连接。下一学期如果大学 Moodle 新建了课程，为新课程再建一个连接即可。
+## 10. Step 4: Send the tool back to the judging site
 
-## 9. 常见问题
+1. In the **LTI External tools** list on the university Moodle, click the edit button of the tool you just saved.
+2. Copy the **full address** from the browser's address bar. It ends with `coursetooledit.php?course=…&typeid=…`.
+3. Copy the **Client ID** shown on the page.
+4. Go back to the judging site's wizard, paste these two values in **Step 2**, and click **Complete the connection**.
 
-| 现象 | 原因和处理 |
+When **Connected** appears next to the title, you are done.
+
+## 11. Step 5: Add the activity in the university Moodle
+
+1. In the university Moodle course, turn on editing mode, add an activity, and choose the tool you just added. You can give the activity any name, for example "Programming exercises".
+2. After saving, click it once yourself to try it: a new window opens with the course home page on the judging site.
+
+One such activity in the university course is enough. If you add several, they all go to the same course home page.
+
+## 12. Managing connections
+
+In your course on the judging site, **More → Connect to the university Moodle** shows all connections of this course. Click **⋮ → Edit** to the right of a connection to open it.
+
+| Status | Meaning |
 |---|---|
-| 课程的 More 菜单里没有 **Connect to the university Moodle** | 评测站未开启 LTI，或者你在这门课中不是 Teacher。联系评测站管理员 |
-| 页面顶部提示 no university Moodle is configured | 评测站还没登记大学 Moodle 的地址。联系评测站管理员 |
-| Step 2 提示 is not an accepted university Moodle | 粘贴的网址不是已登记的大学 Moodle。确认复制的是大学 Moodle 的工具编辑页 |
-| Step 2 提示 The address has no typeid | 复制的是“添加工具”页面的网址。先保存工具，再打开它的**编辑**页复制网址 |
-| Step 2 提示 client ID is already registered | 这个工具已经在另一个连接中登记过。到列表中打开那个连接使用即可，或者检查是否复制错了工具 |
-| 填错了 client ID 或编辑页网址 | 在向导中重新填写，点 **Save the connection again** |
-| 点击活动后，大学 Moodle 显示 **Invalid request**（错误代码 `invalidrequest`），没有进入评测站 | 大学 Moodle 中工具的“リダイレクトURI”填错了，最常见的是误填成了ログイン開始URL（`…/enrol/lti/login.php?id=…`）。在 **More → LTI External tools** 中编辑工具，把“リダイレクトURI”改成清单中的值 `…/enrol/lti/launch.php`（与ツールURL相同）后保存即可，不需要在评测站重做 |
-| 学生点击后看到“公钥/签名”之类的错误 | 多半是“公開鍵タイプ”没改成 RSAキー，或公钥没有复制完整。改正后保存，不需要在评测站重做 |
-| 学生到达的不是这门课程，或者提示 `missingid` | 检查大学 Moodle 中工具的“カスタムパラメータ”是否与评测站清单中的 `id=…` 一致（§3.2） |
-| 学生点击后活动页面里一片空白，或提示拒绝连接 | 工具的“デフォルト起動コンテナ”不是新しいウィンドウ，或者活动单独设置了嵌入方式。评测站不允许被嵌入，改为新窗口 |
-| 大学成绩簿中没有分数 | 正常，评测站的成绩不回传（§5）。在评测站课程的成绩簿中查看或导出 |
+| **Connected** | Working. Students can get in |
+| **Not finished** | Step 4 is not done yet. Connections not finished within 30 days are deleted automatically |
+| **Key check failed** | Students cannot get in for now. Click **Check again** to retry. If it still fails, contact the judging site administrator |
+
+In the list, **Latest launch** is the last time someone came in from the university. **Users who launched** is the number of people who have come in through this connection.
+
+**Deleting a connection**: click **⋮ → Delete** and confirm. After deletion, students can no longer get in through that tool, but their accounts, enrolments and answers on the judging site are kept. After deleting, also delete the matching tool in **More → LTI External tools** on the university Moodle. Otherwise students who click the activity will see an error.
+
+You do not need to delete connections at the end of a term. Next term, when the university Moodle has a new course, create a new connection for the new course.
+
+# Part 3: When something goes wrong
+
+## 13. Problems while connecting
+
+| What you see | What to do |
+|---|---|
+| The course's More menu has no **Connect to the university Moodle** | You are not a Teacher in this course, or the judging site has not turned on this feature yet. Contact the judging site administrator |
+| The top of the page says no university Moodle is configured | Contact the judging site administrator |
+| Step 4 says is not an accepted university Moodle | The address you pasted is not from the university Moodle. Make sure you copied the edit page of the tool on the university Moodle |
+| Step 4 says The address has no typeid | You copied the address of the "Add tool" page. Save the tool first, then open its **edit** page and copy that address |
+| Step 4 says client ID is already registered | This tool is already used in another connection. Open that connection from the connection list, or check whether you copied the wrong tool |
+| You entered the wrong Client ID or edit-page address | Enter it again in the wizard and click **Save the connection again** |
+| After clicking the activity, the university Moodle shows **Invalid request** | The tool's "Redirection URI(s)" on the university Moodle is wrong. Often the Initiate login URL was entered by mistake. Edit the tool, change it to the value in the checklist (the same as Tool URL), and save |
+| After clicking the activity, you see an error about a "public key" or "signature" | "Public key type" was not changed to RSA key, or the public key was not copied in full. Correct it on the university Moodle and save |
+| You end up in a different course, or see `missingid` | The tool's "Custom parameters" on the university Moodle do not match `id=…` in the checklist. Correct it and save |
+| The activity page is blank, or says the connection was refused | The tool's "Default launch container" is not New window, or the activity has its own different display setting. Change it to New window |
+
+For all the problems above that you fix on the university Moodle, you do not need to redo the connection on the judging site.
+
+## 14. Common student problems
+
+You can pass the "What to do" column of this table straight to students.
+
+| What the student sees | Cause | What to do |
+|---|---|---|
+| Clicking the activity does not open a new window | The browser blocked the pop-up window | Click the "Open in new window" link on the university Moodle page, or allow the university Moodle to open pop-up windows in the browser |
+| The judging site shows a login page asking for a username and password | The account has no password and cannot log in on the login page. Usually the student opened the judging site's address or a bookmark directly, or the login expired after a long time without activity | Close this window, go back to the university Moodle and click the activity again |
+| The student closed the window in the middle of a quiz, or the login expired | Answers are saved in the student's account on the judging site | Come in again from the activity on the university Moodle and open the same quiz to continue. Answers where the student clicked **Check** or moved to another page are saved. Input not yet submitted may be lost. For timed quizzes, the timer **does not pause** while the window is closed |
+| The name, email or student number on the page is wrong | This information comes from the university Moodle | Correct it on the university Moodle first, then come in again from the activity |
+| The student had their own account on the judging site before and now cannot see their earlier answers | Coming in from the university uses a different account. The earlier answers stay under the old account | Contact the teacher. The teacher can still see the old account's answers on the judging site |
+| After coming in, the student is told the quiz cannot be attempted yet, or is already closed | The quiz's open time, close time or other settings on the judging site | Contact the teacher |
+| The university gradebook has no quiz scores | Grades are kept only on the judging site | Check your grades on the quiz page on the judging site |
+| The interface language is wrong | The judging site follows the university Moodle's language | Switch it in the user menu at the top right of the judging site → **Language** |
+| The AI learning assistant says "Too many requests. Wait a minute and try again." | Too many questions in a short time | Wait a minute and try again |
+| The AI learning assistant says "Your session has expired. Reload the page and try again." | The page has been open too long | Reload the page. If it still appears, go back to the university Moodle and click the activity again |
+| On a shared computer, the next person saw my account | The login was still active in the browser | When you finish, click **Log out** in the user menu at the top right of the judging site, or close the whole browser |
