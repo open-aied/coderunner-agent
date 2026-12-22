@@ -6,7 +6,7 @@ This guide is for teachers. After you connect, students click an activity in the
 
 # Part 1: Understanding the judging site
 
-## 1. What each site does
+## 1.1 What each site does
 
 | | The judging site | The university Moodle |
 |---|---|---|
@@ -15,7 +15,7 @@ This guide is for teachers. After you connect, students click an activity in the
 
 **Connection**: the link between a course on the judging site and a course on the university Moodle. You create it on the judging site. One university course has one connection. If one judging-site course must serve two university courses (for example, two classes), create two connections.
 
-## 2. How students get in
+## 1.2 How students get in
 
 1. A student clicks the activity in the university Moodle course. The browser opens a new window with the home page of this course on the judging site. The student then chooses the quiz to work on.
 2. The **first time**, the judging site creates an account for the student and enrols them in the course automatically. No sign-up or password is needed.
@@ -25,18 +25,18 @@ Student accounts **have no password**. Students can only get in from the activit
 
 In the judging site's gradebook and Agent dashboard, students appear with their name and student number.
 
-## 3. How teachers get in
+## 1.3 How teachers get in
 
 Teachers can log in to the judging site directly, or come in from the activity on the university Moodle. The first time you come in from the university Moodle, the judging site asks whether you already have an account:
 
 - **Choose your existing account and log in (recommended)**: from then on, coming in from the university puts you in your usual teacher account.
 - **Create a new account**: you get a new account with the teacher role in this course.
 
-## 4. Grades
+## 1.4 Grades
 
 Students' quiz grades are kept only on the judging site. They are **not written to the university Moodle gradebook**. When you need grades, view or export them in the gradebook of your course on the judging site.
 
-## 5. Interface language
+## 1.5 Interface language
 
 The judging site has English, Japanese and Simplified Chinese interfaces. Students who come in from the university Moodle see the language they use on the university Moodle (any other language is shown in English). The AI learning assistant also answers in that language. Anyone can switch it in the user menu at the top right → **Language**.
 
@@ -44,14 +44,14 @@ This guide gives the names used in the English interface of both the judging sit
 
 # Part 2: Steps
 
-## 6. Before you start
+## 2.1 Before you start
 
 - You are a **Teacher** in the course on **the judging site**, and the course already has the quizzes you want students to do.
 - You are a teacher in the course on **the university Moodle**.
 
 The easiest way is for one teacher to do both sides in two browser tabs, side by side. It takes about 10 minutes.
 
-## 7. Step 1: Create a connection on the judging site
+## 2.2 Step 1: Create a connection on the judging site
 
 1. Log in to the judging site and go to your course.
 2. Open **More → Connect to the university Moodle**.
@@ -59,13 +59,13 @@ The easiest way is for one teacher to do both sides in two browser tabs, side by
 
 The page opens the wizard for this connection. **Not finished** appears next to the title.
 
-## 8. Step 2: Check that the course is published
+## 2.3 Step 2: Check that the course is published
 
 If the wizard shows a yellow notice "This course is not published as an LTI tool yet", click **Publish the course with the recommended settings** in the notice. If there is no yellow notice, skip this step.
 
 If the notice has no such button, you do not have permission to manage enrolment methods. Contact the judging site administrator.
 
-## 9. Step 3: Add the tool in the university Moodle
+## 2.4 Step 3: Add the tool in the university Moodle
 
 1. In another tab, open the course on the university Moodle.
 2. Open **More → LTI External tools** and click **Add tool**.
@@ -87,7 +87,7 @@ If the notice has no such button, you do not have permission to manage enrolment
 
 4. Save.
 
-## 10. Step 4: Send the tool back to the judging site
+## 2.5 Step 4: Send the tool back to the judging site
 
 1. In the **LTI External tools** list on the university Moodle, click the edit button of the tool you just saved.
 2. Copy the **full address** from the browser's address bar. It ends with `coursetooledit.php?course=…&typeid=…`.
@@ -96,14 +96,14 @@ If the notice has no such button, you do not have permission to manage enrolment
 
 When **Connected** appears next to the title, you are done.
 
-## 11. Step 5: Add the activity in the university Moodle
+## 2.6 Step 5: Add the activity in the university Moodle
 
 1. In the university Moodle course, turn on editing mode, add an activity, and choose the tool you just added. You can give the activity any name, for example "Programming exercises".
 2. After saving, click it once yourself to try it: a new window opens with the course home page on the judging site.
 
 One such activity in the university course is enough. If you add several, they all go to the same course home page.
 
-## 12. Managing connections
+## 2.7 Managing connections
 
 In your course on the judging site, **More → Connect to the university Moodle** shows all connections of this course. Click **⋮ → Edit** to the right of a connection to open it.
 
@@ -121,7 +121,7 @@ You do not need to delete connections at the end of a term. Next term, when the 
 
 # Part 3: When something goes wrong
 
-## 13. Problems while connecting
+## 3.1 Problems while connecting
 
 | What you see | What to do |
 |---|---|
@@ -138,7 +138,7 @@ You do not need to delete connections at the end of a term. Next term, when the 
 
 For all the problems above that you fix on the university Moodle, you do not need to redo the connection on the judging site.
 
-## 14. Common student problems
+## 3.2 Common student problems
 
 You can pass the "What to do" column of this table straight to students.
 
@@ -147,7 +147,6 @@ You can pass the "What to do" column of this table straight to students.
 | Clicking the activity does not open a new window | The browser blocked the pop-up window | Click the "Open in new window" link on the university Moodle page, or allow the university Moodle to open pop-up windows in the browser |
 | The judging site shows a login page asking for a username and password | The account has no password and cannot log in on the login page. Usually the student opened the judging site's address or a bookmark directly, or the login expired after a long time without activity | Close this window, go back to the university Moodle and click the activity again |
 | The student closed the window in the middle of a quiz, or the login expired | Answers are saved in the student's account on the judging site | Come in again from the activity on the university Moodle and open the same quiz to continue. Answers where the student clicked **Check** or moved to another page are saved. Input not yet submitted may be lost. For timed quizzes, the timer **does not pause** while the window is closed |
-| The name, email or student number on the page is wrong | This information comes from the university Moodle | Correct it on the university Moodle first, then come in again from the activity |
 | The student had their own account on the judging site before and now cannot see their earlier answers | Coming in from the university uses a different account. The earlier answers stay under the old account | Contact the teacher. The teacher can still see the old account's answers on the judging site |
 | After coming in, the student is told the quiz cannot be attempted yet, or is already closed | The quiz's open time, close time or other settings on the judging site | Contact the teacher |
 | The university gradebook has no quiz scores | Grades are kept only on the judging site | Check your grades on the quiz page on the judging site |
