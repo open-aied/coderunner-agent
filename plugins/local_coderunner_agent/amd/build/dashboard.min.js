@@ -12,12 +12,14 @@ define([], function() {
         self_reflection:  '#59a14f'
     };
 
-    var PHASE_LABELS = {
-        planning:         'Planning',
-        program_creation: 'Program Creation',
-        error_correction: 'Error Correction',
-        self_reflection:  'Self-Reflection'
-    };
+    // Text in the viewer's language, from index.php (init config.strings).
+    var STR = {};
+    var PHASE_LABELS = {};
+    var STRATEGY_LABELS = {};
+
+    function strategyLabel(key) {
+        return STRATEGY_LABELS[key] || key;
+    }
 
     var chartInstances = {};
     var allStudents = [];
@@ -180,8 +182,8 @@ define([], function() {
                 data: {
                     labels: labels,
                     datasets: [
-                        { label: 'Interactions', data: counts, backgroundColor: '#4e79a7' },
-                        { label: 'Unique Students', data: students, backgroundColor: '#76b7b2' }
+                        { label: STR.interactions, data: counts, backgroundColor: '#4e79a7' },
+                        { label: STR.uniquestudents, data: students, backgroundColor: '#76b7b2' }
                     ]
                 },
                 options: {
@@ -199,7 +201,7 @@ define([], function() {
         return fetchApi('/api/v1/analytics/exercise-heatmap').then(function(data) {
             var container = document.getElementById('cra-heatmap');
             if (!data || !data.length) {
-                container.innerHTML = '<p class="text-muted">No data</p>';
+                container.innerHTML = '<p class="text-muted">' + escapeHtml(STR.nodata) + '</p>';
                 return;
             }
 
@@ -212,9 +214,9 @@ define([], function() {
                 });
             });
 
-            var html = '<table class="table table-bordered table-sm"><thead><tr><th>Exercise</th>';
-            phases.forEach(function(p) { html += '<th>' + (PHASE_LABELS[p] || p) + '</th>'; });
-            html += '<th>Total</th></tr></thead><tbody>';
+            var html = '<table class="table table-bordered table-sm"><thead><tr><th>' + escapeHtml(STR.exercise) + '</th>';
+            phases.forEach(function(p) { html += '<th>' + escapeHtml(PHASE_LABELS[p] || p) + '</th>'; });
+            html += '<th>' + escapeHtml(STR.total) + '</th></tr></thead><tbody>';
 
             data.forEach(function(ex) {
                 var rowLabel = formatExerciseLabel(ex.exercise_id, ex.exercise_label);
@@ -268,7 +270,7 @@ define([], function() {
             var ctx = document.getElementById('cra-chart-strategy').getContext('2d');
             chartInstances.strategy = new Chart(ctx, {
                 type: 'bar',
-                data: { labels: allStrategies, datasets: datasets },
+                data: { labels: allStrategies.map(strategyLabel), datasets: datasets },
                 options: {
                     indexAxis: 'y',
                     responsive: true,
@@ -292,7 +294,7 @@ define([], function() {
     function renderStudentTable(students) {
         var tbody = document.getElementById('cra-student-tbody');
         if (!students || !students.length) {
-            tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">No data</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">' + escapeHtml(STR.nodata) + '</td></tr>';
             return;
         }
         var html = '';
@@ -305,11 +307,11 @@ define([], function() {
             html += '<td style="text-align:center">' + s.total_interactions + '</td>';
             html += '<td style="text-align:center"><span class="badge" style="background:' + color +
                     ';color:white;padding:2px 8px;border-radius:10px">' +
-                    (PHASE_LABELS[s.top_phase] || s.top_phase) + '</span></td>';
+                    escapeHtml(PHASE_LABELS[s.top_phase] || s.top_phase) + '</span></td>';
             html += '<td style="text-align:center">' + s.unique_exercises + '</td>';
             html += '<td style="text-align:center;color:#666">' + lastActive + '</td>';
             html += '<td style="text-align:center"><a href="#" class="cra-view-detail" data-userid="' +
-                    escapeHtml(s.user_id) + '">View Detail</a></td>';
+                    escapeHtml(s.user_id) + '">' + escapeHtml(STR.viewdetail) + '</a></td>';
             html += '</tr>';
         });
         tbody.innerHTML = html;
@@ -322,7 +324,7 @@ define([], function() {
             if (!data) { return; }
             var detail = document.getElementById('cra-student-detail');
             detail.style.display = 'block';
-            document.getElementById('cra-detail-title').textContent = 'Student: ' + studentLabel(data);
+            document.getElementById('cra-detail-title').textContent = STR.studentdetail.replace('{$a}', studentLabel(data));
 
             // Phase doughnut
             var dist = data.phase_distribution || [];
@@ -344,7 +346,7 @@ define([], function() {
             var interactions = data.interactions || [];
             var tbody = document.getElementById('cra-detail-interactions-tbody');
             if (!interactions.length) {
-                tbody.innerHTML = '<tr><td colspan="4" class="text-muted text-center">No data</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="4" class="text-muted text-center">' + escapeHtml(STR.nodata) + '</td></tr>';
                 return;
             }
             var html = '';
@@ -353,8 +355,8 @@ define([], function() {
                 html += '<tr>';
                 html += '<td>' + escapeHtml(formatExerciseLabel(i.exercise_id, i.exercise_label)) + '</td>';
                 html += '<td><span class="badge" style="background:' + phaseColor +
-                        ';color:#fff;">' + (PHASE_LABELS[i.srl_phase] || i.srl_phase) + '</span></td>';
-                html += '<td>' + i.strategy + '</td>';
+                        ';color:#fff;">' + escapeHtml(PHASE_LABELS[i.srl_phase] || i.srl_phase) + '</span></td>';
+                html += '<td>' + escapeHtml(strategyLabel(i.strategy)) + '</td>';
                 html += '<td>' + formatDashboardTime(i.timestamp, {length: 19}) + '</td>';
                 html += '</tr>';
             });
@@ -391,6 +393,9 @@ define([], function() {
             proxyUrl = config.proxyUrl;
             dashboardTimezone = config.dashboardTimezone || 'Asia/Tokyo';
             fixedCourseId = config.courseId ? String(config.courseId) : '';
+            STR = config.strings || {};
+            PHASE_LABELS = STR.phases || {};
+            STRATEGY_LABELS = STR.strategies || {};
 
             if (fixedCourseId) {
                 var courseEl = document.getElementById('cra-filter-course');

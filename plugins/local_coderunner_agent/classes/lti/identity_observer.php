@@ -38,12 +38,12 @@ class identity_observer {
     }
 
     /**
-     * Store the claims for a user and sync idnumber / language when enabled.
+     * Store the claims for a user, sync the idnumber and pick the session language when enabled.
      *
      * @return bool true when the launch belongs to the user and was stored
      */
     public static function process(int $userid, array $launchdata): bool {
-        global $CFG, $DB, $USER;
+        global $CFG, $DB, $SESSION, $USER;
 
         $claims = self::extract_claims($launchdata);
         if ($claims === null) {
@@ -71,10 +71,14 @@ class identity_observer {
                 && $claims['platform_idnumber'] !== $user->idnumber) {
             $update['idnumber'] = $claims['platform_idnumber'];
         }
-        if (get_config('local_coderunner_agent', 'lti_sync_lang') && $claims['locale'] !== null) {
+        if (get_config('local_coderunner_agent', 'lti_sync_lang') && $claims['locale'] !== null
+                && isset($USER->id) && (int) $USER->id === $userid) {
             $lang = self::moodle_lang($claims['locale']);
-            if ($lang !== null && $lang !== $user->lang) {
-                $update['lang'] = $lang;
+            if ($lang !== null) {
+                // Show this session in the official Moodle's language, as the language menu would.
+                // Not user.lang: enrol_lti sets that to the published resource's language later in
+                // this same launch. The user can still pick another language in the menu.
+                $SESSION->lang = $lang;
             }
         }
         if ($update) {

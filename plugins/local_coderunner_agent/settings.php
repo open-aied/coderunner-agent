@@ -35,7 +35,7 @@ if ($hassiteconfig) {
         'local_coderunner_agent/lti_sync_lang',
         get_string('ltisynclang', 'local_coderunner_agent'),
         get_string('ltisynclang_desc', 'local_coderunner_agent'),
-        0
+        1
     ));
     $ADMIN->add('localplugins', $settings);
 

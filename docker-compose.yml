@@ -47,6 +47,7 @@ services:
       LTI_ENABLED: ${LTI_ENABLED:-false}
       LTI_PLATFORM_HOSTS: ${LTI_PLATFORM_HOSTS:-}
       CRA_SITE_PROFILE: ${CRA_SITE_PROFILE:-}
+      MOODLE_LANGS: ${MOODLE_LANGS:-ja zh_cn}
     volumes:
       - ./moodle-src:/var/www/html/moodle
       - moodle_data:/var/www/moodledata

@@ -189,6 +189,26 @@ configure_site_profile() {
     php "${MOODLE_DIR}/admin/cli/cfg.php" --component=local_coderunner_agent --name=siteprofile_seeded --set="$(date +%s)" >/dev/null
 }
 
+# ── Language packs (English, Japanese, Simplified Chinese) ────────────────────
+# MOODLE_LANGS lists the Moodle language packs to install besides English (default: ja zh_cn;
+# "none" skips). Packs already installed are kept; a failed download only logs a warning.
+# Once per site: English is the default language and the browser language is not used
+# (autolang off), so users see English until they pick a language in the language menu or
+# arrive over LTI from a university Moodle in another language. Admin changes are kept.
+configure_language_packs() {
+    [ -f "${MOODLE_DIR}/local/coderunner_agent/cli/install_langpacks.php" ] || return 0
+    if [ -z "$(php "${MOODLE_DIR}/admin/cli/cfg.php" --component=local_coderunner_agent --name=langdefaults_seeded 2>/dev/null || true)" ]; then
+        cfg_set lang en
+        cfg_set autolang 0
+        php "${MOODLE_DIR}/admin/cli/cfg.php" --component=local_coderunner_agent --name=langdefaults_seeded --set="$(date +%s)" >/dev/null
+    fi
+    local langs="${MOODLE_LANGS:-ja zh_cn}"
+    [ "${langs}" = "none" ] && return 0
+    # shellcheck disable=SC2086
+    su -s /bin/sh www-data -c "php '${MOODLE_DIR}/local/coderunner_agent/cli/install_langpacks.php' ${langs}" \
+        || echo "[moodle] WARNING could not install language packs (${langs}); install them on Site administration > Language > Language packs."
+}
+
 # ── Inject agent config into config.php (once, before require_once) ───────────
 # Only runs if the marker is missing. To re-inject (e.g. after changing env vars),
 # remove the "CODERUNNER_AGENT_URL" line from config.php and restart the container.
@@ -292,6 +312,7 @@ configure_moodle_timezone
 configure_session_cookie
 configure_agent_secret
 configure_lti
+configure_language_packs
 configure_site_profile
 
 # ── Cron (every minute) + nightly cron-log truncation ───────────────────────

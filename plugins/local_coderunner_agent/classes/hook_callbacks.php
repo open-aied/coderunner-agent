@@ -14,6 +14,9 @@ use navigation_node;
  */
 class hook_callbacks {
 
+    /** Key of the top navigation tab of console.php. */
+    public const CONSOLE_NAV_KEY = 'local_coderunner_agent_console';
+
     /**
      * Add the teaching console to the top navigation of teachers and admins.
      *
@@ -28,7 +31,7 @@ class hook_callbacks {
             new moodle_url('/local/coderunner_agent/console.php'),
             navigation_node::TYPE_CUSTOM,
             null,
-            'local_coderunner_agent_console',
+            self::CONSOLE_NAV_KEY,
             new \pix_icon('i/settings', '')
         );
     }

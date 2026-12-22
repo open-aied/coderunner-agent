@@ -1,12 +1,12 @@
 # CodeRunner 管理台
 
-评测站教师和管理员的起始页。它是一个**导航页**：顶部选课程、看服务状态，下面每个功能一块卡片，卡片上只有一两个数字和通往 Moodle 原有页面的链接。题目、测验、成绩都在 Moodle 自己的页面上查看和编辑，所以无论课程里有多少题，管理台的大小都不变。
+评测站教师和管理员的起始页。它是一个**导航页**：顶部选课程、看服务状态，下面每个功能一块卡片，卡片上只有一两个数字和通往 Moodle 原有页面的链接。题目、测验、成绩都在 Moodle 自己的页面上查看和编辑。
 
 - 地址：`/local/coderunner_agent/console.php`（可加 `?courseid=<id>` 直接打开某门课）
-- 入口：顶部导航栏的 **CodeRunner console**；课程内 **More → CodeRunner console**
+- 入口：顶部导航栏的 **CodeRunner Agent**（打开时标签下方有蓝色指示条）；课程内 **More → CodeRunner Agent**
 - 谁能看到：在某门课中有 `moodle/course:update` 权限的人（Teacher / Manager）、能在某个类别中新建课程的人（Course creator）和站点管理员。其他已登录用户（学生）打开这个地址会被转到 **My courses**，访客会被转到课程列表，所以可以放心把它设为首页（见下文“精简站点”）。导航栏入口是否显示会在会话中缓存 5 分钟，刚被加为教师的人最多等 5 分钟就会看到
 
-评测站页面是英文界面，下文给出页面上的英文名称。
+评测站页面有英文、日文和简体中文三种语言（右上角用户菜单 → **Language**，或个人资料中的首选语言），下文给出英文界面上的名称。语言包由容器启动时安装，见 `.env.example` 中的 `MOODLE_LANGS`。
 
 ## 1. 顶部
 
@@ -25,7 +25,7 @@
 | **Quizzes** | 测验数、正在开放的测验数、已交卷次数（不含教师预览） | All quizzes（各测验和成绩报告）、Add a quiz |
 | **Grades** | — | Gradebook（成绩簿）、Export grades（导出 Excel/CSV 等） |
 | **AI learning assistant** | 开/关、本课程向 Agent 提问的次数 | Agent Dashboard；**Turn off / Turn on for this course** |
-| **Connect to the university Moodle** | 已连接数、未完成的连接 | Manage connections，步骤见 [lti-teacher-guide.md](lti-teacher-guide.md) |
+| **Connect to the university Moodle** | 已连接数、未完成的连接 | Manage connections，步骤见 [lti-teacher-guide-zh.md](lti-teacher-guide-zh.md) |
 
 **Turn off / Turn on for this course** 在这门课中隐藏或显示 CodeRunner 题目旁的 Agent 面板。关闭后，这门课的测验和题目预览中都不再显示面板，评测站也会拒绝这门课测验中的 Agent 提问；已有的记录和统计不受影响。默认开启。
 
@@ -67,7 +67,7 @@ docker exec -u www-data cra-moodle php /var/www/html/moodle/local/coderunner_age
 
 新部署时在 `.env` 中设置 `CRA_SITE_PROFILE=coderunner`，容器第一次启动时自动应用。只应用一次：之后管理员的修改或撤销在重启后保留。
 
-不想应用整个精简方案时，也可以只把管理台设为首页：Site administration → Appearance → Navigation → **Start page for users** 选 **CodeRunner console**。
+不想应用整个精简方案时，也可以只把管理台设为首页：Site administration → Appearance → Navigation → **Start page for users** 选 **CodeRunner Agent**。
 
 注意：首页设为某个页面（URL）时，Moodle 会把所有人（包括访客）从站点首页转走，站点首页（Site home）就看不到了；首页设置仍可在 Site administration → Appearance → Navigation 中修改。评测站一般不需要站点首页，如果需要，把 **Start page for users** 改回 **Home** 即可。
 

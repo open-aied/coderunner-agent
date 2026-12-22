@@ -48,19 +48,14 @@ See `renderer.php.diff` for the exact context.
 
 ### 3. Add lang strings
 
-Append to `lang/en/qtype_coderunner.php`:
-```php
-$string['agenttitle']                 = 'AI Learning Assistant';
-$string['phase']                      = 'SRL Phase';
-$string['phase_planning']             = 'Planning';
-$string['phase_program_creation']     = 'Program Creation';
-$string['phase_error_correction']     = 'Error Correction';
-$string['phase_self_reflection']      = 'Self-Reflection';
-$string['strategy']                   = 'Strategy';
-$string['customquestion']             = 'Your question (optional)';
-$string['customquestion_placeholder'] = 'e.g. Why is my loop not working?';
-$string['askagent']                   = 'Ask Agent';
-```
+The Agent strings live in `lang/<lang>/qtype_coderunner.php` (English, Japanese, Simplified Chinese).
+
+- English: append everything from the `// ── CodeRunner Agent strings ──` line of `lang/en/qtype_coderunner.php`
+  to CodeRunner's `lang/en/qtype_coderunner.php`.
+- Japanese and Chinese: copy `lang/ja/qtype_coderunner.php` and `lang/zh_cn/qtype_coderunner.php` to the same paths
+  in the plugin. The Moodle language pack in moodledata, loaded after them, translates the rest of CodeRunner.
+
+`apply_patch.py` does both, and replaces the English block on every run so new strings arrive.
 
 ### 4. Build AMD (for production)
 

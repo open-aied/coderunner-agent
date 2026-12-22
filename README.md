@@ -48,7 +48,7 @@ per-student drill-down.
 
 ## Teaching Console
 
-Teachers and admins start from one navigation page, **CodeRunner console** in the top
+Teachers and admins start from one navigation page, **CodeRunner Agent** in the top
 navigation (`/local/coderunner_agent/console.php`). It has a course switcher, service status
 (Jobe, Agent API, LTI) and fixed-size tiles with a few counts and links to Moodle's own pages
 for the selected course: questions, quizzes, grades, the Agent panel switch and the connection
@@ -128,7 +128,8 @@ themselves from their course here: **More → Connect to the university Moodle**
 (`/local/coderunner_agent/lti.php`). It publishes the course if needed (students always
 land on its course page), shows the values to enter, and checks the
 connection; the step-by-step guide for teachers is
-[docs/lti-teacher-guide.md](docs/lti-teacher-guide.md). Admins see every connection under
+[docs/lti-teacher-guide.md](docs/lti-teacher-guide.md) (also in
+[Japanese](docs/lti-teacher-guide-ja.md) and [Simplified Chinese](docs/lti-teacher-guide-zh.md)). Admins see every connection under
 Site administration → Plugins → Local plugins → LTI connections to the university Moodle. The same steps from the command line:
 
 ```bash

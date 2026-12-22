@@ -3,44 +3,19 @@
 
 define([], function() {
 
-    var PHASE_STRATEGIES = {
-        planning: {
-            label: 'Planning',
-            strategies: {
-                general: 'General guidance',
-                problem_understanding: 'Problem understanding',
-                problem_decomposition: 'Problem decomposition',
-                solution_architecture: 'Solution architecture',
-            },
-        },
-        program_creation: {
-            label: 'Program Creation',
-            strategies: {
-                general: 'General guidance',
-                knowledge_recall: 'Knowledge recall',
-                construct_selection: 'Construct selection',
-                step_by_step_implementation: 'Step-by-step implementation',
-            },
-        },
-        error_correction: {
-            label: 'Error Correction',
-            strategies: {
-                general: 'General guidance',
-                error_diagnosis: 'Error diagnosis',
-                debugging_strategy: 'Debugging strategy',
-                concept_clarification: 'Concept clarification',
-            },
-        },
-        self_reflection: {
-            label: 'Self-Reflection',
-            strategies: {
-                general: 'General guidance',
-                learning_summary: 'Learning summary',
-                improvement_identification: 'Improvement identification',
-                future_strategy: 'Future strategy',
-            },
-        },
-    };
+    // Strategies per phase ({phase: {key: label}}) and the panel's text, in the page language (agent_panel.php).
+    var PHASE_STRATEGIES = {};
+    var STR = {};
+
+    function escapeHtml(text) {
+        var div = document.createElement('div');
+        div.textContent = text == null ? '' : String(text);
+        return div.innerHTML;
+    }
+
+    function errorHtml(message) {
+        return '<span class="cra-error">' + escapeHtml((STR.error || '{$a}').replace('{$a}', message)) + '</span>';
+    }
 
     function renderMarkdown(md) {
         return md
@@ -255,8 +230,7 @@ define([], function() {
 
     function populateStrategies(strategyEl, phase) {
         strategyEl.innerHTML = '';
-        var phaseData = PHASE_STRATEGIES[phase];
-        var strategies = phaseData ? phaseData.strategies : {general: 'General guidance'};
+        var strategies = PHASE_STRATEGIES[phase] || PHASE_STRATEGIES.planning || {};
         var keys = Object.keys(strategies);
         for (var i = 0; i < keys.length; i++) {
             var opt = document.createElement('option');
@@ -311,6 +285,8 @@ define([], function() {
             var lockedPhase = config.lockedPhase || '';
             var preferredLanguage = config.preferredLanguage || '';
             var manualPhaseOverride = false;
+            PHASE_STRATEGIES = config.strategies || {};
+            STR = config.strings || {};
 
             var panel = document.getElementById(panelId);
             if (!panel) {
@@ -384,8 +360,8 @@ define([], function() {
                 if (oldRating) { oldRating.remove(); }
 
                 submitBtn.disabled = true;
-                submitBtn.textContent = 'Asking\u2026';
-                responseEl.innerHTML = '<em>Generating feedback\u2026</em>';
+                submitBtn.textContent = STR.asking;
+                responseEl.innerHTML = '<em>' + escapeHtml(STR.generating) + '</em>';
 
                 var xhr = new XMLHttpRequest();
                 xhr.open('POST', proxyEndpoint(proxyUrl, '/api/v1/feedback'), true);
@@ -395,7 +371,7 @@ define([], function() {
                         return;
                     }
                     submitBtn.disabled = false;
-                    submitBtn.textContent = 'Ask Agent';
+                    submitBtn.textContent = STR.ask;
                     if (xhr.status >= 200 && xhr.status < 300) {
                         try {
                             var data = JSON.parse(xhr.responseText);
@@ -407,23 +383,25 @@ define([], function() {
                             ratingRow.className = 'cra-rating';
                             ratingRow.dataset.interactionId = interactionId;
                             ratingRow.innerHTML =
-                                '<span class="cra-rate-label">Was this helpful?</span>' +
-                                '<button type="button" class="cra-rate-btn" data-value="up" title="\u6709\u5E2E\u52A9">\uD83D\uDC4D</button>' +
-                                '<button type="button" class="cra-rate-btn" data-value="down" title="\u6CA1\u5E2E\u52A9">\uD83D\uDC4E</button>';
+                                '<span class="cra-rate-label">' + escapeHtml(STR.ratequestion) + '</span>' +
+                                '<button type="button" class="cra-rate-btn" data-value="up" title="' + escapeHtml(STR.rateup) +
+                                '" aria-label="' + escapeHtml(STR.rateup) + '">\uD83D\uDC4D</button>' +
+                                '<button type="button" class="cra-rate-btn" data-value="down" title="' + escapeHtml(STR.ratedown) +
+                                '" aria-label="' + escapeHtml(STR.ratedown) + '">\uD83D\uDC4E</button>';
                             responseEl.appendChild(ratingRow);
                             attachRatingHandlers(ratingRow, interactionId, proxyUrl);
                         } catch (e) {
-                            responseEl.innerHTML = '<span class="cra-error">Error: Invalid response</span>';
+                            responseEl.innerHTML = errorHtml(STR.invalidresponse);
                         }
                     } else {
-                        var msg = 'Request failed';
+                        var msg = STR.requestfailed;
                         try {
                             var errData = JSON.parse(xhr.responseText);
                             msg = errData.detail || msg;
                         } catch (e) {
                             // Use default message.
                         }
-                        responseEl.innerHTML = '<span class="cra-error">Error: ' + msg + '</span>';
+                        responseEl.innerHTML = errorHtml(msg);
                     }
                 };
                 // User, course and question are decided by Moodle from the attempt.

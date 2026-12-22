@@ -25,8 +25,6 @@ function coderunner_agent_panel(
     $options,
     $PAGE
 ): string {
-    global $USER;
-
     // Do not show the agent panel after "submit all and finish" (review mode).
     if (!empty($options->readonly)) {
         return '';
@@ -43,15 +41,9 @@ function coderunner_agent_panel(
     $proxy_url = (new moodle_url('/local/coderunner_agent/api.php'))->out(false);
 
     $question     = $qa->get_question();
-    $preferred_language = '';
-    if (!empty($USER->lang)) {
-        $preferred_language = $USER->lang;
-    } else if (function_exists('current_language')) {
-        $preferred_language = current_language();
-    }
-    if ($preferred_language === '') {
-        $preferred_language = 'en';
-    }
+    // The language the page is shown in (language menu, profile, course or site default): the Agent
+    // answers in the same language as the panel.
+    $preferred_language = current_language() ?: 'en';
 
     // Unique DOM id so multiple questions on one page don't conflict.
     $panel_id = 'cra-panel-' . $qa->get_slot();
@@ -83,6 +75,21 @@ function coderunner_agent_panel(
     }
     $selected_phase = $locked_phase ?: 'planning';
 
+    // Strategies offered for each phase, and the text the script writes, in the page language.
+    $str = fn(string $id) => get_string($id, 'qtype_coderunner');
+    $phase_strategies = [
+        'planning'         => ['general', 'problem_understanding', 'problem_decomposition', 'solution_architecture'],
+        'program_creation' => ['general', 'knowledge_recall', 'construct_selection', 'step_by_step_implementation'],
+        'error_correction' => ['general', 'error_diagnosis', 'debugging_strategy', 'concept_clarification'],
+        'self_reflection'  => ['general', 'learning_summary', 'improvement_identification', 'future_strategy'],
+    ];
+    $strategies = [];
+    foreach ($phase_strategies as $phase => $keys) {
+        foreach ($keys as $key) {
+            $strategies[$phase][$key] = $str('agentstrategy_' . $key);
+        }
+    }
+
     // Register AMD module (compiled to amd/build/agent_panel.min.js by Moodle).
     $PAGE->requires->js_call_amd('qtype_coderunner/agent_panel', 'init', [
         [
@@ -92,6 +99,18 @@ function coderunner_agent_panel(
             'slot'         => (int) $qa->get_slot(),
             'lockedPhase'  => $locked_phase,
             'preferredLanguage' => (string) $preferred_language,
+            'strategies'   => $strategies,
+            'strings'      => [
+                'ask'             => $str('askagent'),
+                'asking'          => $str('agentasking'),
+                'generating'      => $str('agentgenerating'),
+                'ratequestion'    => $str('agentratequestion'),
+                'rateup'          => $str('agentrateup'),
+                'ratedown'        => $str('agentratedown'),
+                'error'           => $str('agenterror'),
+                'invalidresponse' => $str('agentinvalidresponse'),
+                'requestfailed'   => $str('agentrequestfailed'),
+            ],
         ]
     ]);
 
@@ -103,7 +122,7 @@ function coderunner_agent_panel(
     $html .= html_writer::tag('span', '&#129302; ' . get_string('agenttitle', 'qtype_coderunner'), ['class' => 'cra-title']);
     $html .= html_writer::tag('button', '&#8964;', [
         'class'        => 'cra-toggle',
-        'aria-label'   => 'Toggle agent panel',
+        'aria-label'   => get_string('agenttoggle', 'qtype_coderunner'),
         'data-panel'   => $panel_id,
     ]);
     $html .= html_writer::end_div(); // cra-header

@@ -76,5 +76,12 @@ function xmldb_local_coderunner_agent_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026121600, 'local', 'coderunner_agent');
     }
 
+    if ($oldversion < 2026122201) {
+        // "Use the university Moodle's language" now works (session language) and is on by default.
+        // Before, enrol_lti undid it within the same launch, so turning it on changes nothing users relied on.
+        set_config('lti_sync_lang', 1, 'local_coderunner_agent');
+        upgrade_plugin_savepoint(true, 2026122201, 'local', 'coderunner_agent');
+    }
+
     return true;
 }

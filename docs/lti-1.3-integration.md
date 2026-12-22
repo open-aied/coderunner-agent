@@ -238,7 +238,7 @@ sequenceDiagram
 | `classes/lti/identity_observer.php` | 观察者（逻辑见下） |
 | `classes/lti/identity_repository.php` | 读写身份表；提供 `get_by_userids(array $ids)`，供看板和导出批量查询 |
 | `classes/privacy/provider.php` | 实现隐私 API：声明身份表中的个人数据，并支持导出和删除 |
-| `settings.php` | 新增设置：`lti_sync_idnumber`（默认开）、`lti_sync_lang`（默认关） |
+| `settings.php` | 新增设置：`lti_sync_idnumber`（默认开）、`lti_sync_lang`（默认开） |
 | `version.php` | 提升版本号 |
 
 **表 `local_cra_lti_identity`**：
@@ -265,7 +265,7 @@ sequenceDiagram
 3. **一致性校验**：用 payload 里的 `(iss, sub)` 查 `auth_lti_linked_login`，确认它绑定的 `userid` 等于事件的 `userid`。不一致就丢弃，并记录调试信息。这样即使将来 `launch.php` 改动了调用顺序，也不会把一个人的资料写到另一个人身上。
 4. 新建或更新 `local_cra_lti_identity`。claim 缺失时，对应字段保留旧值，不清空。
 5. `lti_sync_idnumber` 开启且 `person_sourcedid` 非空时，更新 `user.idnumber`。只改 `auth = 'lti'` 的账号，并且只在值有变化时调用 `user_update_user()`。
-6. `lti_sync_lang` 开启且 `locale` 对应的语言包已安装时（例如 `ja`、`zh_cn`），更新 `user.lang`。说明：`enrol_lti` 在本次启动的后续步骤里会用发布资源的语言覆盖它，所以要想让这一项生效，还需要在 `\core\event\course_viewed` 或 `\core\event\course_module_viewed` 上再执行一次（只针对 `auth = 'lti'` 的用户、并且身份表里有 `locale` 时）。如果所有学生都使用同一种授课语言，直接设置发布资源的默认语言即可，不必开启此项。
+6. `lti_sync_lang` 开启且 `locale` 对应的语言包已安装时（例如 `ja`、`zh_cn`），把本次会话的语言设为它（`$SESSION->lang`，与语言菜单相同）。不改 `user.lang`：`enrol_lti` 在本次启动的后续步骤里会用发布资源的语言覆盖它。会话语言优先于 `user.lang`，所以界面和 AI 学习助手的回答都使用大学 Moodle 的语言；学生仍可用语言菜单切换，下次启动时再次跟随大学 Moodle。语言包未安装时不做任何改动（显示发布资源的语言，默认英文）。
 7. 观察者内的任何异常都只记录，不向外抛出，**不能影响登录**。
 
 **已知限制**：如果同一个用户在自建 Moodle 中已经处于登录状态，`auth_lti` 会跳过 `complete_user_login()`，不触发事件，本次启动的资料不会刷新。学号和用户名很少变化，可以接受。姓名和邮箱由 `auth_lti` 自己每次更新，不受影响。
@@ -344,7 +344,7 @@ H1–H3、H5、H6 是接入全校前的必要条件；H4、H7 可以紧接着完
 
 #### 页面 A：课程内的“连接大学 Moodle”（教师自助）
 
-教师用的操作说明见 [lti-teacher-guide.md](lti-teacher-guide.md)。
+教师用的操作说明见 [lti-teacher-guide-zh.md](lti-teacher-guide-zh.md)。
 
 入口：自建 Moodle 课程的“更多”菜单。地址 `local/coderunner_agent/lti.php?courseid=…`，需要课程级权限 `local/coderunner_agent:managelti`（默认授予 editingteacher、manager）。一门课可以有多个连接（例如对应大学的两个班）。
 

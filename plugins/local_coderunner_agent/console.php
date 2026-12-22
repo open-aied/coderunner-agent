@@ -28,6 +28,7 @@
 use core\output\notification;
 use local_coderunner_agent\console\repository;
 use local_coderunner_agent\course_settings;
+use local_coderunner_agent\hook_callbacks;
 use local_coderunner_agent\lti\course_tool_registration;
 use local_coderunner_agent\site_profile;
 
@@ -87,6 +88,8 @@ if ($action !== '') {
 $PAGE->set_url($courseurl);
 $PAGE->set_context($systemcontext);
 $PAGE->set_pagelayout('standard');
+// The page URL carries ?courseid=, so name the top navigation tab (hook_callbacks::primary_extend) explicitly.
+$PAGE->set_primary_active_tab(hook_callbacks::CONSOLE_NAV_KEY);
 $PAGE->set_title($str('console'));
 $PAGE->set_heading($str('console'));
 
