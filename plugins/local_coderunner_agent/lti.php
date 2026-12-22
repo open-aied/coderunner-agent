@@ -34,6 +34,7 @@ $courseid = required_param('courseid', PARAM_INT);
 $regid = optional_param('regid', 0, PARAM_INT);
 $action = optional_param('action', '', PARAM_ALPHA);
 $mode = optional_param('mode', '', PARAM_ALPHA);
+$from = optional_param('from', '', PARAM_ALPHA);
 
 $course = get_course($courseid);
 require_login($course);
@@ -121,8 +122,10 @@ if (!$regid) {
     echo html_writer::tag('p', $str('lti_intro'));
     $connections = $service->connections_for_course($course->id);
     if ($connections) {
-        echo ui::connections_table($connections, fn($c) => html_writer::link(new moodle_url($listurl, ['regid' => $c->id]),
-            $str('lti_open'), ['class' => 'btn btn-secondary btn-sm']), false);
+        echo ui::connections_table($connections, fn($c) => ui::actions_menu([
+            [new moodle_url($listurl, ['regid' => $c->id]), get_string('edit'), false],
+            [new moodle_url($listurl, ['regid' => $c->id, 'mode' => 'delete', 'from' => 'list']), get_string('delete'), true],
+        ]), false);
     }
     echo html_writer::div(ui::post_button($listurl, ['action' => 'create'], $str('lti_new'), 'btn btn-primary'), 'mt-3');
     echo $OUTPUT->footer();
@@ -142,7 +145,7 @@ if ($mode === 'delete') {
         ui::delete_confirm_message($registration, $service->deletion_impact($regid)),
         new single_button(new moodle_url($viewurl, ['action' => 'delete', 'sesskey' => sesskey()]),
             get_string('delete'), 'post', single_button::BUTTON_DANGER),
-        $viewurl
+        $from === 'list' ? $listurl : $viewurl
     );
     echo $OUTPUT->footer();
     exit;

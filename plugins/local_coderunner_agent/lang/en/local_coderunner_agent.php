@@ -120,7 +120,6 @@ $string['lti_new'] = 'Start a new connection';
 $string['lti_noallowlist_notice'] = 'No university Moodle is configured (LTI_PLATFORM_HOSTS is empty), so connections cannot be completed on this page.';
 $string['lti_nolaunch'] = 'No one has launched yet.';
 $string['lti_none'] = 'No connections yet.';
-$string['lti_open'] = 'Open';
 $string['lti_pagetitle'] = 'Connect to the university Moodle';
 $string['lti_publish'] = 'Publish the course with the recommended settings';
 $string['lti_published'] = 'Published the course as an LTI tool.';

@@ -32,6 +32,28 @@ class lti_renderer_helper {
     }
 
     /**
+     * A "⋮" action menu, built like the one on the course's LTI External tools page
+     * (mod_lti course_external_tools_list).
+     *
+     * @param array $items [moodle_url $url, string $label, bool $danger] per entry
+     * @return string
+     */
+    public static function actions_menu(array $items): string {
+        global $OUTPUT;
+        $menu = new \action_menu();
+        $triggerlabel = get_string('actions');
+        $menu->set_menu_trigger(
+            $OUTPUT->pix_icon('i/moremenu', '') . html_writer::span($triggerlabel, 'sr-only d-inline-block'),
+            'btn btn-icon d-flex align-items-center justify-content-center'
+        );
+        $menu->triggerattributes['title'] = $triggerlabel;
+        foreach ($items as [$url, $label, $danger]) {
+            $menu->add(new \action_menu_link($url, null, $label, null, $danger ? ['class' => 'text-danger'] : []));
+        }
+        return $OUTPUT->render($menu);
+    }
+
+    /**
      * Table of connections.
      *
      * @param stdClass[] $connections summaries
