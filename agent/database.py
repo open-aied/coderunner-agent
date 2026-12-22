@@ -112,13 +112,24 @@ async def fetch_logs(limit: int = 50, offset: int = 0) -> list[dict]:
             return [dict(r) for r in rows]
 
 
-async def update_rating(interaction_id: int, rating: Optional[str]) -> bool:
-    """Update the rating for an interaction. Returns True if found, False if not."""
+async def update_rating(
+    interaction_id: int, rating: Optional[str], user_id: Optional[str] = None
+) -> bool:
+    """Update the rating for an interaction. Returns True if found, False if not.
+
+    With user_id, only that user's interaction matches (another user's id counts as not found).
+    """
     async with aiosqlite.connect(DB_PATH) as db:
-        cursor = await db.execute(
-            "UPDATE interactions SET rating = ? WHERE id = ?",
-            (rating, interaction_id),
-        )
+        if user_id is None:
+            cursor = await db.execute(
+                "UPDATE interactions SET rating = ? WHERE id = ?",
+                (rating, interaction_id),
+            )
+        else:
+            cursor = await db.execute(
+                "UPDATE interactions SET rating = ? WHERE id = ? AND user_id = ?",
+                (rating, interaction_id, user_id),
+            )
         await db.commit()
         return cursor.rowcount > 0
 

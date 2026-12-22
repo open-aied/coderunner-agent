@@ -140,3 +140,190 @@
         grid-template-columns: 1fr;
     }
 }
+
+/* ── CodeRunner Portal (console.php) and site profile (site_profile.php) ── */
+.cra-console {
+    --cra-border: #dee2e6;
+    --cra-muted: #6a737b;
+    --cra-ok: #198754;
+    --cra-warning: #cc8a00;
+    --cra-error: #dc3545;
+    --cra-off: #8a8f94;
+}
+
+.cra-console-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+    padding-bottom: 16px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid var(--cra-border);
+}
+
+.cra-course-switch {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 0 1 460px;
+}
+
+.cra-course-switch label {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.cra-course-switch select {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.cra-console-status {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-left: auto;
+    font-size: 0.8125rem;
+}
+
+.cra-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 10px;
+    border: 1px solid var(--cra-border);
+    border-radius: 999px;
+    background: #fff;
+    cursor: default;
+}
+
+.cra-status-state {
+    color: var(--cra-muted);
+}
+
+.cra-status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--cra-border);
+}
+
+.cra-status-pill[data-state="ok"] .cra-status-dot {
+    background: var(--cra-ok);
+}
+
+.cra-status-pill[data-state="warning"] .cra-status-dot {
+    background: var(--cra-warning);
+}
+
+.cra-status-pill[data-state="off"] .cra-status-dot {
+    background: var(--cra-off);
+}
+
+.cra-status-pill[data-state="error"] {
+    border-color: var(--cra-error);
+}
+
+.cra-status-pill[data-state="error"] .cra-status-dot {
+    background: var(--cra-error);
+}
+
+.cra-console-heading {
+    font-size: 1.25rem;
+    margin: 0 0 12px;
+}
+
+.cra-console-empty {
+    color: var(--cra-muted);
+    margin-bottom: 28px;
+}
+
+.cra-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 16px;
+    margin-bottom: 32px;
+}
+
+.cra-tile {
+    display: flex;
+    flex-direction: column;
+    min-height: 200px;
+    padding: 16px;
+    border: 1px solid var(--cra-border);
+    border-radius: 8px;
+    background: #fff;
+}
+
+.cra-tile-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.cra-tile-icon .icon {
+    margin: 0;
+    color: #0f6cbf;
+}
+
+.cra-tile-title {
+    font-size: 1rem;
+    font-weight: 600;
+    margin: 0;
+    flex: 1 1 auto;
+}
+
+.cra-tile-figure {
+    margin: 0 0 4px;
+    color: var(--cra-muted);
+    font-size: 0.875rem;
+}
+
+.cra-tile-number {
+    font-size: 1.75rem;
+    font-weight: 600;
+    color: #1d2125;
+    font-variant-numeric: tabular-nums;
+    margin-right: 2px;
+}
+
+.cra-tile-note {
+    margin: 0 0 8px;
+    color: var(--cra-muted);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    /* At most three lines, so every tile keeps its size. */
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.cra-tile-links {
+    list-style: none;
+    padding: 0;
+    margin: auto 0 0;
+    padding-top: 8px;
+    border-top: 1px solid var(--cra-border);
+    font-size: 0.875rem;
+}
+
+.cra-tile-links li {
+    padding: 2px 0;
+}
+
+.cra-tile-primary {
+    font-weight: 600;
+}
+
+.cra-tile-toggle {
+    margin-top: 8px;
+}
+
+.cra-profile-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 4px 24px;
+}

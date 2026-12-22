@@ -22,8 +22,8 @@ RUN { \
     echo "date.timezone = Asia/Tokyo"; \
 } > /usr/local/etc/php/conf.d/moodle.ini
 
-# ── Apache: enable mod_rewrite, point DocumentRoot at moodle subdir ───────────
-RUN a2enmod rewrite
+# ── Apache: enable mod_rewrite (+ mod_headers for the LTI frame-ancestors CSP), point DocumentRoot at moodle subdir
+RUN a2enmod rewrite headers
 RUN sed -i 's|/var/www/html|/var/www/html/moodle|g' \
         /etc/apache2/sites-enabled/000-default.conf \
     && sed -i 's|/var/www/html|/var/www/html/moodle|g' \

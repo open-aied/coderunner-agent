@@ -35,6 +35,9 @@ class FeedbackResponse(BaseModel):
 
 class RatingRequest(BaseModel):
     rating: Optional[Literal['up', 'down']] = None
+    # Set by the Moodle proxy to the logged-in user; the rating only applies to
+    # that user's own interaction. None keeps the old behaviour (any interaction).
+    user_id: Optional[str] = None
 
 
 class RatingResponse(BaseModel):

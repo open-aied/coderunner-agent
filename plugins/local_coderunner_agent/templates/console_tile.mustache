@@ -1,0 +1,52 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_coderunner_agent/console_tile
+
+    One tile of the CodeRunner Portal: title, at most one figure and one line of text, and links.
+
+    Example context (json):
+    {
+        "key": "questions", "icon": "i/questions", "iconcomponent": "core", "title": "Questions",
+        "hasfigure": true, "figure": 50, "figurelabel": "CodeRunner questions", "figurestat": "",
+        "note": "", "badge": "", "badgeon": false, "toggle": null,
+        "links": [{"label": "Question bank", "url": "#", "primary": true}],
+        "sesskey": "abc", "actionurl": "#"
+    }
+}}
+<section class="cra-tile" data-tile="{{key}}">
+    <header class="cra-tile-head">
+        <span class="cra-tile-icon">{{#pix}}{{icon}}, {{iconcomponent}}{{/pix}}</span>
+        <h3 class="cra-tile-title">{{title}}</h3>
+        {{#badge}}<span class="badge {{#badgeon}}bg-success{{/badgeon}}{{^badgeon}}bg-secondary{{/badgeon}}">{{badge}}</span>{{/badge}}
+    </header>
+    {{#hasfigure}}
+        <p class="cra-tile-figure"{{#figurestat}} data-stat="{{figurestat}}"{{/figurestat}}><span class="cra-tile-number">{{figure}}</span> <span class="cra-tile-figurelabel">{{figurelabel}}</span></p>
+    {{/hasfigure}}
+    {{#note}}<p class="cra-tile-note">{{note}}</p>{{/note}}
+    <ul class="cra-tile-links">
+        {{#links}}<li><a href="{{url}}"{{#primary}} class="cra-tile-primary"{{/primary}}>{{label}}</a></li>{{/links}}
+    </ul>
+    {{#toggle}}
+        <form method="post" action="{{actionurl}}" class="cra-tile-toggle">
+            <input type="hidden" name="sesskey" value="{{sesskey}}">
+            <input type="hidden" name="action" value="agent">
+            <input type="hidden" name="enable" value="{{enable}}">
+            <button type="submit" class="btn btn-sm btn-outline-secondary">{{label}}</button>
+        </form>
+    {{/toggle}}
+</section>

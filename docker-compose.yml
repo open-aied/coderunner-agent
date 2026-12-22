@@ -43,6 +43,11 @@ services:
       MOODLE_SESSION_COOKIE_SUFFIX: ${MOODLE_SESSION_COOKIE_SUFFIX:-cra}
       TZ: ${MOODLE_TIMEZONE:-Asia/Tokyo}
       CODERUNNER_AGENT_URL: ${CODERUNNER_AGENT_URL:-http://host.docker.internal:8001}
+      AGENT_SHARED_SECRET: ${AGENT_SHARED_SECRET:-}
+      LTI_ENABLED: ${LTI_ENABLED:-false}
+      LTI_PLATFORM_HOSTS: ${LTI_PLATFORM_HOSTS:-}
+      CRA_SITE_PROFILE: ${CRA_SITE_PROFILE:-}
+      MOODLE_LANGS: ${MOODLE_LANGS:-ja zh_cn}
     volumes:
       - ./moodle-src:/var/www/html/moodle
       - moodle_data:/var/www/moodledata
@@ -76,8 +81,10 @@ services:
   agent:
     build: ./agent
     container_name: cra-agent
+    # Only Moodle calls the Agent API (over the Docker network, with AGENT_SHARED_SECRET).
+    # The host port is bound to 127.0.0.1 for local debugging only; never expose it publicly.
     ports:
-      - "${AGENT_PORT:-8001}:8001"
+      - "127.0.0.1:${AGENT_PORT:-8001}:8001"
     env_file: .env
     volumes:
       - agent_data:/app/data

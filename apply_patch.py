@@ -7,7 +7,8 @@ Modifies:
   plugins/coderunner/agent_panel.php   — copied from coderunner-patch/
   plugins/coderunner/amd/src/agent_panel.js  — copied
   plugins/coderunner/styles.css    — appended
-  plugins/coderunner/lang/en/qtype_coderunner.php  — lang strings appended
+  plugins/coderunner/lang/en/qtype_coderunner.php  — Agent strings appended (replaced on re-run)
+  plugins/coderunner/lang/{ja,zh_cn}/qtype_coderunner.php — Agent strings copied
 """
 import re
 import shutil
@@ -18,23 +19,11 @@ PLUGIN_DIR  = ROOT / "plugins" / "coderunner"
 PATCH_DIR   = ROOT / "coderunner-patch"
 RENDERER    = PLUGIN_DIR / "renderer.php"
 
-LANG_STRINGS = """
-// ── CodeRunner Agent strings ──────────────────────────────────────────────
-$string['agenttitle']                 = 'AI Learning Assistant';
-$string['phase']                      = 'SRL Phase';
-$string['phase_planning']             = 'Planning';
-$string['phase_program_creation']     = 'Program Creation';
-$string['phase_error_correction']     = 'Error Correction';
-$string['phase_self_monitoring']      = 'Self-Monitoring';
-$string['phase_self_reflection']      = 'Self-Reflection';
-$string['strategy']                   = 'Strategy';
-$string['customquestion']             = 'Your question (optional)';
-$string['customquestion_placeholder'] = 'e.g. Why is my loop not working?';
-$string['askagent']                   = 'Ask Agent';
-$string['agentphasefree']             = 'Auto SRL phase detection';
-$string['agentphasefree_label']       = 'When enabled, SRL phase is suggested based on student state and can still be changed manually.';
-$string['agentphasefree_help']        = 'If checked, the AI Learning Assistant will suggest which SRL phase the student is in while still allowing manual phase selection.';
-"""
+# Agent strings: coderunner-patch/lang/<lang>/qtype_coderunner.php. English is appended to CodeRunner's
+# own file from this marker on; the other languages are copied whole (the Moodle language pack in
+# moodledata, loaded after them, translates the rest of CodeRunner).
+LANG_MARKER = "// ── CodeRunner Agent strings ──"
+LANG_DIR    = PATCH_DIR / "lang"
 
 
 def copy_files():
@@ -144,13 +133,22 @@ def patch_lang():
     if not lang_file.exists():
         print("  WARNING: lang file not found, skipping lang strings.")
         return
+    source = (LANG_DIR / "en" / "qtype_coderunner.php").read_text(encoding="utf-8")
+    block = source[source.index(LANG_MARKER):]
     existing = lang_file.read_text(encoding="utf-8")
-    if "agenttitle" in existing:
-        print("  Lang strings already present.")
-        return
-    with open(lang_file, "a", encoding="utf-8") as f:
-        f.write(LANG_STRINGS)
-    print("  Added lang strings to qtype_coderunner.php")
+    # Replace a block appended by an earlier run, so new or changed strings arrive too.
+    if LANG_MARKER in existing:
+        existing = existing[:existing.index(LANG_MARKER)]
+    lang_file.write_text(existing.rstrip() + "\n\n" + block, encoding="utf-8")
+    print("  Updated Agent lang strings in lang/en/qtype_coderunner.php")
+
+    for lang_src in sorted(LANG_DIR.iterdir()):
+        if not lang_src.is_dir() or lang_src.name == "en":
+            continue
+        dest = PLUGIN_DIR / "lang" / lang_src.name / "qtype_coderunner.php"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(lang_src / "qtype_coderunner.php", dest)
+        print(f"  Copied lang/{lang_src.name}/qtype_coderunner.php")
 
 
 def patch_question_settings():

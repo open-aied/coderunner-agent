@@ -24,10 +24,27 @@ $PAGE->set_heading(get_string('dashboard', 'local_coderunner_agent'));
 $dashboardtimezone = get_config('local_coderunner_agent', 'dashboard_timezone') ?: 'Asia/Tokyo';
 
 $PAGE->requires->js(new moodle_url('https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js'), true);
+// Text the script writes into the page, in the viewer's language.
+$str = fn(string $id, $a = null) => get_string($id, 'local_coderunner_agent', $a);
+$phases = ['planning', 'program_creation', 'error_correction', 'self_reflection'];
+$strategies = ['general', 'problem_understanding', 'problem_decomposition', 'solution_architecture', 'knowledge_recall',
+    'construct_selection', 'step_by_step_implementation', 'error_diagnosis', 'debugging_strategy', 'concept_clarification',
+    'learning_summary', 'improvement_identification', 'future_strategy'];
 $PAGE->requires->js_call_amd('local_coderunner_agent/dashboard', 'init', [[
     'proxyUrl' => (new moodle_url('/local/coderunner_agent/api.php'))->out(false),
     'dashboardTimezone' => $dashboardtimezone,
     'courseId' => $courseid ?: '',
+    'strings' => [
+        'phases' => array_combine($phases, array_map(fn($p) => $str('phase_' . $p), $phases)),
+        'strategies' => array_combine($strategies, array_map(fn($s) => $str('strategy_' . $s), $strategies)),
+        'nodata' => $str('nodata'),
+        'interactions' => $str('interactions'),
+        'uniquestudents' => $str('uniquestudents'),
+        'exercise' => $str('exercise'),
+        'total' => $str('total'),
+        'viewdetail' => $str('viewdetail'),
+        'studentdetail' => $str('studentdetail', '{$a}'),
+    ],
 ]]);
 
 echo $OUTPUT->header();
@@ -115,7 +132,7 @@ echo $OUTPUT->header();
     <div class="cra-student-section mb-4 p-3">
         <div class="cra-student-header mb-3">
             <h4><?php echo get_string('studentactivity', 'local_coderunner_agent'); ?></h4>
-            <input type="text" id="cra-student-search" class="form-control" placeholder="<?php echo get_string('student', 'local_coderunner_agent'); ?>...">
+            <input type="text" id="cra-student-search" class="form-control" placeholder="<?php echo get_string('studentsearch', 'local_coderunner_agent'); ?>">
         </div>
         <table class="table table-striped" id="cra-student-table">
             <thead>
@@ -136,7 +153,8 @@ echo $OUTPUT->header();
     <div class="cra-student-detail mb-4 p-3" id="cra-student-detail" style="display:none;">
         <div class="cra-detail-header mb-3">
             <h4 id="cra-detail-title"></h4>
-            <button class="btn btn-sm btn-outline-secondary" id="cra-detail-close">&times;</button>
+            <button class="btn btn-sm btn-outline-secondary" id="cra-detail-close"
+                aria-label="<?php echo s(get_string('closebuttontitle')); ?>">&times;</button>
         </div>
         <div class="cra-detail-body">
             <div>
@@ -146,10 +164,10 @@ echo $OUTPUT->header();
                 <table class="table table-sm table-striped" id="cra-detail-interactions-table">
                     <thead>
                         <tr>
-                            <th><?php echo get_string('exercises', 'local_coderunner_agent'); ?></th>
-                            <th><?php echo get_string('topphase', 'local_coderunner_agent'); ?></th>
-                            <th><?php echo get_string('interactions', 'local_coderunner_agent'); ?></th>
-                            <th><?php echo get_string('lastactive', 'local_coderunner_agent'); ?></th>
+                            <th><?php echo get_string('exercise', 'local_coderunner_agent'); ?></th>
+                            <th><?php echo get_string('phase', 'local_coderunner_agent'); ?></th>
+                            <th><?php echo get_string('strategy', 'local_coderunner_agent'); ?></th>
+                            <th><?php echo get_string('time', 'local_coderunner_agent'); ?></th>
                         </tr>
                     </thead>
                     <tbody id="cra-detail-interactions-tbody"></tbody>
